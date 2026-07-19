@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Outputs (large files, should not be committed)
+outputs/*
+!outputs/.gitkeep
+reports/*
+!reports/.gitkeep
+wandb/*
+!wandb/.gitkeep
+
+# Datasets (large files)
+datasets/cleaned/*
+datasets/processed/*
+!datasets/raw/
+!datasets/raw/.gitkeep
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment variables
+.env
+.env.local
+
+# Docker volumes
+hf_cache/

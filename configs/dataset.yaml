@@ -1,0 +1,22 @@
+# Dataset pipeline configuration for LoraForge
+
+source: "datasets/raw/dataset.jsonl"
+format: "instruction"
+text_column: "text"
+instruction_column: "instruction"
+input_column: "input"
+output_column: "output"
+messages_column: "messages"
+hf_subset: null
+hf_split: "train"
+min_length: 8
+max_length: 4096
+train_ratio: 0.8
+val_ratio: 0.1
+test_ratio: 0.1
+clean: true
+deduplicate: "exact"
+minhash_num_perm: 128
+minhash_threshold: 0.9
+embedding_threshold: 0.95
+cache_dir: "datasets/processed"

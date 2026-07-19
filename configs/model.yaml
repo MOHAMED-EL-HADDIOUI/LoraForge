@@ -1,0 +1,16 @@
+# Model configuration for LoraForge
+# Base model to fine-tune and benchmark
+
+name_or_path: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+trust_remote_code: false
+max_seq_length: 2048
+torch_dtype: "auto"
+revision: "main"
+
+quantization:
+  enabled: true
+  load_in_4bit: true
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_use_double_quant: true
+  bnb_4bit_compute_dtype: "bfloat16"
+  bnb_4bit_quant_storage: "uint8"
