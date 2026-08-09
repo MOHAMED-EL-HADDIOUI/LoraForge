@@ -7,13 +7,14 @@ and embedding-based similarity deduplication.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
-from typing import Any, Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from datasets import Dataset
-
 from src.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from datasets import Dataset  # type: ignore[attr-defined]
 
 logger = get_logger(__name__)
 
@@ -79,8 +80,8 @@ class Deduplicator:
         report.final_samples = len(dataset)
         report.removed_duplicates = report.original_samples - report.final_samples
         report.duplicate_percentage = (
-            (report.removed_duplicates / max(report.original_samples, 1)) * 100.0
-        )
+            report.removed_duplicates / max(report.original_samples, 1)
+        ) * 100.0
         logger.info(
             "Dedup complete: %d -> %d (removed %d duplicates, %.1f%%)",
             report.original_samples,
@@ -160,11 +161,13 @@ class Deduplicator:
         if not tokens:
             return [0] * self.minhash_num_perm
 
-        sig = [float("inf")] * self.minhash_num_perm
-        # Simple hash functions: (a * x + b) % p
         p = (1 << 61) - 1  # Large prime
+        # Token hashing uses hashlib (not the built-in, process-randomised
+        # hash()) so signatures are reproducible across processes and runs.
+        # Hashes are reduced modulo p, so p itself is a safe "empty" sentinel.
+        sig: list[int] = [p] * self.minhash_num_perm
         for token in tokens:
-            token_hash = abs(hash(token)) % p
+            token_hash = int.from_bytes(hashlib.sha256(token.encode("utf-8")).digest(), "big") % p
             for i in range(self.minhash_num_perm):
                 h = (token_hash + (i + 1) * token_hash + i) % p
                 if h < sig[i]:
@@ -174,7 +177,7 @@ class Deduplicator:
     @staticmethod
     def _jaccard_similarity(sig_a: list[int], sig_b: list[int]) -> float:
         """Estimate Jaccard similarity from MinHash signatures."""
-        matches = sum(1 for a, b in zip(sig_a, sig_b) if a == b)
+        matches = sum(1 for a, b in zip(sig_a, sig_b, strict=True) if a == b)
         return matches / max(len(sig_a), 1)
 
     def _embedding_dedup(self, dataset: Dataset) -> Dataset:
@@ -182,9 +185,7 @@ class Deduplicator:
         try:
             from sentence_transformers import SentenceTransformer
         except ImportError:
-            logger.warning(
-                "sentence-transformers not installed; falling back to exact dedup."
-            )
+            logger.warning("sentence-transformers not installed; falling back to exact dedup.")
             return self._exact_dedup(dataset)
 
         logger.info("Computing embeddings for deduplication...")

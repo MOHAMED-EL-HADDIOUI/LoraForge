@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from src.benchmarking.compare import ComparisonRow, ComparisonTable, compare_results
 from src.benchmarking.evaluator import (
-    BenchmarkRunner,
     GenerationResult,
     ModelBenchmarkResults,
 )
@@ -73,7 +72,7 @@ class TestMetrics:
         metrics = compute_all_metrics(
             predictions=["hello world"],
             references=["hello world"],
-            compute_bertscore=False,
+            compute_bertscore_flag=False,
         )
         assert metrics.exact_match == 1.0
         assert metrics.bleu >= 0.0  # BLEU may be 0 if NLTK data not downloaded
@@ -95,19 +94,47 @@ class TestComparison:
         assert d["improvement"] == 0.2
 
     def test_comparison_table_markdown(self) -> None:
-        table = ComparisonTable(rows=[
-            ComparisonRow(metric="BLEU", base_value=0.5, tuned_value=0.7, improvement=0.2, improvement_pct=40.0),
-        ])
+        table = ComparisonTable(
+            rows=[
+                ComparisonRow(
+                    metric="BLEU",
+                    base_value=0.5,
+                    tuned_value=0.7,
+                    improvement=0.2,
+                    improvement_pct=40.0,
+                ),
+            ]
+        )
         md = table.to_markdown()
         assert "| Metric | Base | Fine-Tuned | Improvement | % Change |" in md
         assert "BLEU" in md
 
     def test_comparison_table_verdict_improved(self) -> None:
-        table = ComparisonTable(rows=[
-            ComparisonRow(metric="BLEU", base_value=0.5, tuned_value=0.7, improvement=0.2, improvement_pct=40.0),
-            ComparisonRow(metric="ROUGE-L", base_value=0.5, tuned_value=0.7, improvement=0.2, improvement_pct=40.0),
-            ComparisonRow(metric="Exact Match", base_value=0.5, tuned_value=0.7, improvement=0.2, improvement_pct=40.0),
-        ])
+        table = ComparisonTable(
+            rows=[
+                ComparisonRow(
+                    metric="BLEU",
+                    base_value=0.5,
+                    tuned_value=0.7,
+                    improvement=0.2,
+                    improvement_pct=40.0,
+                ),
+                ComparisonRow(
+                    metric="ROUGE-L",
+                    base_value=0.5,
+                    tuned_value=0.7,
+                    improvement=0.2,
+                    improvement_pct=40.0,
+                ),
+                ComparisonRow(
+                    metric="Exact Match",
+                    base_value=0.5,
+                    tuned_value=0.7,
+                    improvement=0.2,
+                    improvement_pct=40.0,
+                ),
+            ]
+        )
         assert "worth it" in table.verdict
 
     def test_compare_results(self) -> None:
@@ -136,9 +163,17 @@ class TestReportGenerator:
 
         with tempfile.TemporaryDirectory() as tmp:
             generator = ReportGenerator(output_dir=tmp)
-            comparison = ComparisonTable(rows=[
-                ComparisonRow(metric="BLEU", base_value=0.5, tuned_value=0.7, improvement=0.2, improvement_pct=40.0),
-            ])
+            comparison = ComparisonTable(
+                rows=[
+                    ComparisonRow(
+                        metric="BLEU",
+                        base_value=0.5,
+                        tuned_value=0.7,
+                        improvement=0.2,
+                        improvement_pct=40.0,
+                    ),
+                ]
+            )
             base = ModelBenchmarkResults(
                 model_name="base",
                 generations=[GenerationResult(prompt="test", reference="hello", output="hello")],

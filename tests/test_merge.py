@@ -6,15 +6,13 @@ import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from src.export.merge import ModelMerger
 
 
 class TestModelMerger:
     def test_init(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            merger = ModelMerger(output_dir=tmp)
+            ModelMerger(output_dir=tmp)
             assert Path(tmp).exists()
 
     def test_merge(self) -> None:

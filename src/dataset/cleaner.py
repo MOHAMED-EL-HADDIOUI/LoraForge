@@ -10,12 +10,13 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from datasets import Dataset
-
 from src.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from datasets import Dataset  # type: ignore[attr-defined]
 
 logger = get_logger(__name__)
 
@@ -101,21 +102,16 @@ class DatasetCleaner:
         dataset = dataset.map(self._clean_whitespace, desc="Cleaning whitespace")
 
         # Step 3: Remove NaN values
-        dataset = dataset.filter(
-            self._has_no_nan, desc="Removing NaN values"
-        )
+        dataset = dataset.filter(self._has_no_nan, desc="Removing NaN values")
         stats.nan_values = report.initial_samples - len(dataset)
         removed_nan = stats.nan_values
 
         # Step 4: Remove empty rows
         dataset = dataset.filter(self._is_non_empty, desc="Removing empty rows")
         stats.empty_rows = report.initial_samples - removed_nan - len(dataset)
-        removed_empty = stats.empty_rows
 
         # Step 5: Remove malformed (non-string) rows
-        dataset = dataset.filter(
-            self._is_well_formed, desc="Removing malformed rows"
-        )
+        dataset = dataset.filter(self._is_well_formed, desc="Removing malformed rows")
 
         # Step 6: Remove tiny samples
         before = len(dataset)

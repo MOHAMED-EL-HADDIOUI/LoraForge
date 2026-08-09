@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -57,7 +56,7 @@ def compute_exact_match(predictions: list[str], references: list[str]) -> float:
     if not predictions or not references:
         return 0.0
     matches = sum(
-        1 for p, r in zip(predictions, references) if p.strip() == r.strip()
+        1 for p, r in zip(predictions, references, strict=False) if p.strip() == r.strip()
     )
     return matches / len(predictions)
 
@@ -65,7 +64,7 @@ def compute_exact_match(predictions: list[str], references: list[str]) -> float:
 def compute_bleu(predictions: list[str], references: list[str]) -> float:
     """Compute BLEU score using NLTK."""
     try:
-        from nltk.translate.bleu_score import corpus_bleu, SmoothingFunction
+        from nltk.translate.bleu_score import SmoothingFunction, corpus_bleu
     except ImportError:
         return 0.0
 
@@ -94,8 +93,8 @@ def compute_rouge(predictions: list[str], references: list[str]) -> dict[str, fl
 
     scorer = rouge_scorer.RougeScorer(["rouge1", "rouge2", "rougeL"], use_stemmer=True)
 
-    scores = {"rouge1": [], "rouge2": [], "rougeL": []}
-    for p, r in zip(predictions, references):
+    scores: dict[str, list[float]] = {"rouge1": [], "rouge2": [], "rougeL": []}
+    for p, r in zip(predictions, references, strict=False):
         result = scorer.score(r, p)
         scores["rouge1"].append(result["rouge1"].fmeasure)
         scores["rouge2"].append(result["rouge2"].fmeasure)
@@ -156,7 +155,7 @@ def compute_token_accuracy(predictions: list[str], references: list[str]) -> flo
     total_tokens = 0
     matching_tokens = 0
 
-    for p, r in zip(predictions, references):
+    for p, r in zip(predictions, references, strict=False):
         pred_tokens = p.strip().split()
         ref_tokens = r.strip().split()
 
@@ -172,7 +171,7 @@ def compute_token_accuracy(predictions: list[str], references: list[str]) -> flo
 def compute_all_metrics(
     predictions: list[str],
     references: list[str],
-    compute_bertscore: bool = True,
+    compute_bertscore_flag: bool = True,
     compute_perplexity_flag: bool = True,
     compute_token_accuracy_flag: bool = False,
 ) -> BenchmarkMetrics:
@@ -190,7 +189,7 @@ def compute_all_metrics(
     metrics.rouge_2 = rouge_scores.get("rouge2", 0.0)
     metrics.rouge_l = rouge_scores.get("rougeL", 0.0)
 
-    if compute_bertscore:
+    if compute_bertscore_flag:
         bert = compute_bertscore(predictions, references)
         metrics.bertscore_f1 = bert.get("f1", 0.0)
         metrics.bertscore_precision = bert.get("precision", 0.0)

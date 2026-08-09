@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import platform
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -45,7 +44,7 @@ def save_yaml(obj: Any, path: str | Path) -> None:
 def load_yaml(path: str | Path) -> dict[str, Any]:
     """Read YAML config from ``path``."""
     with Path(path).open("r", encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
+        return cast("dict[str, Any]", yaml.safe_load(fh))
 
 
 def _to_plain(obj: Any) -> Any:
@@ -107,8 +106,7 @@ def gpu_info() -> dict[str, Any]:
                 torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())
             ]
             info["compute_capability"] = [
-                torch.cuda.get_device_capability(i)
-                for i in range(torch.cuda.device_count())
+                torch.cuda.get_device_capability(i) for i in range(torch.cuda.device_count())
             ]
     except Exception:
         info["cuda_available"] = False

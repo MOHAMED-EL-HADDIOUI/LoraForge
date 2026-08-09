@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from datasets import Dataset
-from transformers import PreTrainedModel, PreTrainedTokenizer
-from trl import SFTConfig, SFTTrainer
-
-from src.config import TrainingConfig
 from src.training.callbacks import get_default_callbacks
 from src.utils.logging import get_logger
 from src.utils.seed import set_seed
+from trl import SFTConfig, SFTTrainer
+
+if TYPE_CHECKING:
+    from datasets import Dataset  # type: ignore[attr-defined]
+    from src.config import TrainingConfig
+    from transformers import PreTrainedModel, PreTrainedTokenizer
 
 logger = get_logger(__name__)
 
@@ -126,7 +127,11 @@ class SFTTrainerManager:
             run_name=self.config.run_name,
             dataloader_num_workers=self.config.dataloader_num_workers,
             dataset_text_field="text",
-            max_length=self.model.config.max_seq_length if hasattr(self.model.config, "max_seq_length") else 2048,
+            max_length=(
+                self.model.config.max_seq_length
+                if hasattr(self.model.config, "max_seq_length")
+                else 2048
+            ),
             packing=False,
         )
 
@@ -140,13 +145,11 @@ class SFTTrainerManager:
             train_dataset=self.train_dataset,
             eval_dataset=self.eval_dataset,
             callbacks=callbacks,
-        )
+        )  # type: ignore[call-arg]  # trainers accept tokenizer= even though recent stubs omit it
 
         # Train
         start_time = time.time()
-        train_result = self.trainer.train(
-            resume_from_checkpoint=self.config.resume_from_checkpoint
-        )
+        train_result = self.trainer.train(resume_from_checkpoint=self.config.resume_from_checkpoint)
         training_time = time.time() - start_time
 
         # Save the final model
@@ -176,7 +179,7 @@ class SFTTrainerManager:
             lr_scheduler=self.config.lr_scheduler_type,
             optim=self.config.optim,
             mixed_precision=mixed_precision,
-            total_steps=metrics.get("train_steps", 0),
+            total_steps=int(metrics.get("train_steps", 0)),
             training_time_seconds=training_time,
             best_metric=metrics.get(self.config.metric_for_best_model, 0.0),
             best_metric_name=self.config.metric_for_best_model,

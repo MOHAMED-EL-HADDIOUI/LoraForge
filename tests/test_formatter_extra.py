@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import pytest
-
+from datasets import Dataset
+from src.config import DatasetFormat
 from src.dataset.formatter import (
     ChatFormatter,
     CompletionFormatter,
@@ -11,8 +11,6 @@ from src.dataset.formatter import (
     InstructionFormatter,
     get_formatter,
 )
-from src.config import DatasetFormat
-from datasets import Dataset
 
 
 class TestInstructionFormatterEdgeCases:
@@ -31,10 +29,12 @@ class TestInstructionFormatterEdgeCases:
 
     def test_format_dataset(self) -> None:
         formatter = InstructionFormatter()
-        data = Dataset.from_list([
-            {"instruction": "q1", "input": "", "output": "a1"},
-            {"instruction": "q2", "input": "ctx", "output": "a2"},
-        ])
+        data = Dataset.from_list(
+            [
+                {"instruction": "q1", "input": "", "output": "a1"},
+                {"instruction": "q2", "input": "ctx", "output": "a2"},
+            ]
+        )
         formatted = formatter.format_dataset(data)
         assert len(formatted) == 2
         assert "text" in formatted.column_names
@@ -56,12 +56,14 @@ class TestChatFormatterEdgeCases:
 
     def test_extract_reference(self) -> None:
         formatter = ChatFormatter()
-        example = {"messages": [
-            {"role": "user", "content": "Q"},
-            {"role": "assistant", "content": "A"},
-            {"role": "user", "content": "Q2"},
-            {"role": "assistant", "content": "A2"},
-        ]}
+        example = {
+            "messages": [
+                {"role": "user", "content": "Q"},
+                {"role": "assistant", "content": "A"},
+                {"role": "user", "content": "Q2"},
+                {"role": "assistant", "content": "A2"},
+            ]
+        }
         assert formatter.extract_reference(example) == "A2"
 
     def test_no_assistant_messages(self) -> None:
@@ -97,10 +99,12 @@ class TestConversationFormatterEdgeCases:
             assistant_token="Bot: ",
             sep_token=" | ",
         )
-        example = {"messages": [
-            {"role": "user", "content": "Hi"},
-            {"role": "assistant", "content": "Hello"},
-        ]}
+        example = {
+            "messages": [
+                {"role": "user", "content": "Hi"},
+                {"role": "assistant", "content": "Hello"},
+            ]
+        }
         result = formatter.format(example)
         assert "Human: Hi" in result["text"]
         assert "Bot: Hello" in result["text"]
@@ -113,9 +117,16 @@ class TestConversationFormatterEdgeCases:
 
     def test_format_dataset(self) -> None:
         formatter = ConversationFormatter()
-        data = Dataset.from_list([
-            {"messages": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}]},
-        ])
+        data = Dataset.from_list(
+            [
+                {
+                    "messages": [
+                        {"role": "user", "content": "Hi"},
+                        {"role": "assistant", "content": "Hello"},
+                    ]
+                },
+            ]
+        )
         formatted = formatter.format_dataset(data)
         assert "USER:" in formatted[0]["text"]
 
@@ -132,11 +143,29 @@ class TestGetFormatterEdgeCases:
             if fmt == DatasetFormat.INSTRUCTION:
                 data = Dataset.from_list([{"instruction": "q", "input": "", "output": "a"}])
             elif fmt == DatasetFormat.CHAT:
-                data = Dataset.from_list([{"messages": [{"role": "user", "content": "Q"}, {"role": "assistant", "content": "A"}]}])
+                data = Dataset.from_list(
+                    [
+                        {
+                            "messages": [
+                                {"role": "user", "content": "Q"},
+                                {"role": "assistant", "content": "A"},
+                            ]
+                        }
+                    ]
+                )
             elif fmt == DatasetFormat.COMPLETION:
                 data = Dataset.from_list([{"text": "hello"}])
             elif fmt == DatasetFormat.CONVERSATION:
-                data = Dataset.from_list([{"messages": [{"role": "user", "content": "Q"}, {"role": "assistant", "content": "A"}]}])
+                data = Dataset.from_list(
+                    [
+                        {
+                            "messages": [
+                                {"role": "user", "content": "Q"},
+                                {"role": "assistant", "content": "A"},
+                            ]
+                        }
+                    ]
+                )
             formatted = formatter.format_dataset(data)
             assert len(formatted) == 1
             assert "text" in formatted.column_names

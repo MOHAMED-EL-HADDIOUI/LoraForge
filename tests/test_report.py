@@ -5,8 +5,6 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-import pytest
-
 from src.benchmarking.compare import ComparisonRow, ComparisonTable
 from src.benchmarking.evaluator import GenerationResult, ModelBenchmarkResults
 from src.benchmarking.metrics import BenchmarkMetrics
@@ -17,8 +15,12 @@ def _make_base_results() -> ModelBenchmarkResults:
     return ModelBenchmarkResults(
         model_name="base",
         generations=[
-            GenerationResult(prompt="test1", reference="hello", output="hello", generation_time_ms=100),
-            GenerationResult(prompt="test2", reference="world", output="world", generation_time_ms=120),
+            GenerationResult(
+                prompt="test1", reference="hello", output="hello", generation_time_ms=100
+            ),
+            GenerationResult(
+                prompt="test2", reference="world", output="world", generation_time_ms=120
+            ),
         ],
         metrics=BenchmarkMetrics(exact_match=1.0, bleu=0.9, rouge_l=0.85, num_samples=2),
         avg_latency_ms=110.0,
@@ -31,8 +33,12 @@ def _make_tuned_results() -> ModelBenchmarkResults:
     return ModelBenchmarkResults(
         model_name="tuned",
         generations=[
-            GenerationResult(prompt="test1", reference="hello", output="hello", generation_time_ms=110),
-            GenerationResult(prompt="test2", reference="world", output="world", generation_time_ms=130),
+            GenerationResult(
+                prompt="test1", reference="hello", output="hello", generation_time_ms=110
+            ),
+            GenerationResult(
+                prompt="test2", reference="world", output="world", generation_time_ms=130
+            ),
         ],
         metrics=BenchmarkMetrics(exact_match=1.0, bleu=0.95, rouge_l=0.9, num_samples=2),
         avg_latency_ms=120.0,
@@ -42,11 +48,31 @@ def _make_tuned_results() -> ModelBenchmarkResults:
 
 
 def _make_comparison() -> ComparisonTable:
-    return ComparisonTable(rows=[
-        ComparisonRow(metric="Exact Match", base_value=1.0, tuned_value=1.0, improvement=0.0, improvement_pct=0.0),
-        ComparisonRow(metric="BLEU", base_value=0.9, tuned_value=0.95, improvement=0.05, improvement_pct=5.56),
-        ComparisonRow(metric="ROUGE-L", base_value=0.85, tuned_value=0.9, improvement=0.05, improvement_pct=5.88),
-    ])
+    return ComparisonTable(
+        rows=[
+            ComparisonRow(
+                metric="Exact Match",
+                base_value=1.0,
+                tuned_value=1.0,
+                improvement=0.0,
+                improvement_pct=0.0,
+            ),
+            ComparisonRow(
+                metric="BLEU",
+                base_value=0.9,
+                tuned_value=0.95,
+                improvement=0.05,
+                improvement_pct=5.56,
+            ),
+            ComparisonRow(
+                metric="ROUGE-L",
+                base_value=0.85,
+                tuned_value=0.9,
+                improvement=0.05,
+                improvement_pct=5.88,
+            ),
+        ]
+    )
 
 
 class TestReportGenerator:
@@ -67,8 +93,15 @@ class TestReportGenerator:
     def test_generate_with_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             generator = ReportGenerator(output_dir=tmp)
-            config = {"lora": {"r": 8, "lora_alpha": 16, "lora_dropout": 0.05,
-                               "target_modules": ["q_proj"], "bias": "none"}}
+            config = {
+                "lora": {
+                    "r": 8,
+                    "lora_alpha": 16,
+                    "lora_dropout": 0.05,
+                    "target_modules": ["q_proj"],
+                    "bias": "none",
+                }
+            }
             path = generator.generate(
                 experiment_name="config-test",
                 comparison=_make_comparison(),
@@ -88,18 +121,45 @@ class TestReportGenerator:
                 comparison=_make_comparison(),
                 base_results=_make_base_results(),
                 tuned_results=_make_tuned_results(),
-                cleaning_report={"initial_samples": 100, "final_samples": 95, "removed_rows": 5,
-                                 "percentage_removed": 5.0},
-                dedup_report={"strategy": "exact", "original_samples": 95, "removed_duplicates": 3,
-                              "duplicate_percentage": 3.16},
-                split_report={"total_samples": 92, "train_samples": 73, "val_samples": 9, "test_samples": 10},
-                training_report={"experiment_name": "exp", "output_dir": "/out", "train_samples": 73,
-                                 "val_samples": 9, "num_epochs": 3, "train_batch_size": 4,
-                                 "gradient_accumulation_steps": 4, "effective_batch_size": 16,
-                                 "learning_rate": 2e-4, "lr_scheduler": "cosine", "optim": "adamw",
-                                 "mixed_precision": "bf16", "total_steps": 100, "training_time_seconds": 300,
-                                 "best_metric": 0.5, "best_metric_name": "eval_loss",
-                                 "best_checkpoint": "", "trainable_params": 10000, "total_params": 1000000},
+                cleaning_report={
+                    "initial_samples": 100,
+                    "final_samples": 95,
+                    "removed_rows": 5,
+                    "percentage_removed": 5.0,
+                },
+                dedup_report={
+                    "strategy": "exact",
+                    "original_samples": 95,
+                    "removed_duplicates": 3,
+                    "duplicate_percentage": 3.16,
+                },
+                split_report={
+                    "total_samples": 92,
+                    "train_samples": 73,
+                    "val_samples": 9,
+                    "test_samples": 10,
+                },
+                training_report={
+                    "experiment_name": "exp",
+                    "output_dir": "/out",
+                    "train_samples": 73,
+                    "val_samples": 9,
+                    "num_epochs": 3,
+                    "train_batch_size": 4,
+                    "gradient_accumulation_steps": 4,
+                    "effective_batch_size": 16,
+                    "learning_rate": 2e-4,
+                    "lr_scheduler": "cosine",
+                    "optim": "adamw",
+                    "mixed_precision": "bf16",
+                    "total_steps": 100,
+                    "training_time_seconds": 300,
+                    "best_metric": 0.5,
+                    "best_metric_name": "eval_loss",
+                    "best_checkpoint": "",
+                    "trainable_params": 10000,
+                    "total_params": 1000000,
+                },
             )
             content = Path(path).read_text(encoding="utf-8")
             assert "Cleaning Statistics" in content

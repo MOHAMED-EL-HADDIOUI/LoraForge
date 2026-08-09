@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from src.utils.logging import get_logger
 from transformers import AutoTokenizer, PreTrainedTokenizer
 
-from src.config import ModelConfig
-from src.utils.logging import get_logger
+if TYPE_CHECKING:
+    from src.config import ModelConfig
 
 logger = get_logger(__name__)
 
@@ -18,7 +21,9 @@ class TokenizerLoader:
 
     def load(self) -> PreTrainedTokenizer:
         """Load the tokenizer with proper padding and truncation settings."""
-        logger.info("Loading tokenizer for: %s", self.config.name_or_path)
+        logger.info(  # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure  # noqa: E501  # model name, not a secret
+            "Loading tokenizer for: %s", self.config.name_or_path
+        )
         tokenizer = AutoTokenizer.from_pretrained(
             self.config.name_or_path,
             trust_remote_code=self.config.trust_remote_code,
@@ -35,13 +40,13 @@ class TokenizerLoader:
         if hasattr(self.config, "max_seq_length") and self.config.max_seq_length:
             tokenizer.model_max_length = self.config.max_seq_length
 
-        logger.info(
-            "Tokenizer loaded (vocab_size=%d, pad_token=%s, max_length=%d)",
+        logger.info(  # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
+            "Tokenizer loaded (vocab_size=%d, pad_token=%s, max_length=%d)",  # noqa: E501  # non-sensitive tokenizer metadata
             len(tokenizer),
             tokenizer.pad_token,
             tokenizer.model_max_length,
         )
-        return tokenizer
+        return tokenizer  # type: ignore[return-value]  # transformers backend union resolves to PreTrainedTokenizer at runtime
 
 
 def load_tokenizer(config: ModelConfig) -> PreTrainedTokenizer:

@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import tempfile
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
-import pytest
-
-from src.sweeps.lora_search import LoRASweeper, SweepResult, SweepReport
+from src.sweeps.lora_search import LoRASweeper, SweepReport, SweepResult
 
 
 class TestSweepResult:
@@ -54,6 +51,7 @@ class TestSweepReport:
 class TestLoRASweeper:
     def test_build_grid(self) -> None:
         from src.config import ExperimentConfig, SweepConfig
+
         config = ExperimentConfig(
             sweep=SweepConfig(
                 param_grid={
@@ -80,6 +78,7 @@ class TestLoRASweeper:
 
     def test_apply_overrides(self) -> None:
         from src.config import ExperimentConfig, LoRAConfig
+
         config = ExperimentConfig(lora=LoRAConfig(r=8, lora_alpha=16))
         mock_splits = MagicMock()
         sweeper = LoRASweeper(config, mock_splits)
@@ -91,6 +90,7 @@ class TestLoRASweeper:
 
     def test_find_best(self) -> None:
         from src.config import ExperimentConfig
+
         config = ExperimentConfig()
         mock_splits = MagicMock()
         sweeper = LoRASweeper(config, mock_splits)
@@ -106,6 +106,7 @@ class TestLoRASweeper:
 
     def test_find_best_empty(self) -> None:
         from src.config import ExperimentConfig
+
         config = ExperimentConfig()
         mock_splits = MagicMock()
         sweeper = LoRASweeper(config, mock_splits)
@@ -113,6 +114,7 @@ class TestLoRASweeper:
 
     def test_find_best_greater_is_better(self) -> None:
         from src.config import ExperimentConfig, TrainingConfig
+
         config = ExperimentConfig(training=TrainingConfig(greater_is_better=True))
         mock_splits = MagicMock()
         sweeper = LoRASweeper(config, mock_splits)

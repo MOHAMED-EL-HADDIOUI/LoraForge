@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, patch
-
-import pytest
+from unittest.mock import MagicMock
 
 from src.export.adapter import AdapterExporter, export_adapter
 
@@ -14,7 +12,7 @@ from src.export.adapter import AdapterExporter, export_adapter
 class TestAdapterExporter:
     def test_init(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            exporter = AdapterExporter(output_dir=tmp)
+            AdapterExporter(output_dir=tmp)
             assert Path(tmp).exists()
 
     def test_export(self) -> None:
@@ -50,7 +48,9 @@ class TestAdapterExporter:
         mock_config.lora_dropout = 0.05
         mock_config.target_modules = ["q_proj", "v_proj"]
         mock_model.peft_config = {"default": mock_config}
-        mock_model.parameters.return_value = iter([MagicMock(numel=lambda: 1000, requires_grad=True)])
+        mock_model.parameters.return_value = iter(
+            [MagicMock(numel=lambda: 1000, requires_grad=True)]
+        )
 
         info = AdapterExporter.get_adapter_info(mock_model)
         assert info["r"] == 8
@@ -70,12 +70,14 @@ class TestAdapterExporter:
 class TestPushToHub:
     def test_push_success(self) -> None:
         from src.export.adapter import push_to_hub
+
         mock_model = MagicMock()
         push_to_hub(mock_model, "test/repo")
         mock_model.push_to_hub.assert_called_once_with("test/repo", use_auth_token=None)
 
     def test_push_failure(self) -> None:
         from src.export.adapter import push_to_hub
+
         mock_model = MagicMock()
         mock_model.push_to_hub.side_effect = Exception("auth error")
         push_to_hub(mock_model, "test/repo")

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import sys
-from typing import Optional
 
 _CONFIGURED = False
 
@@ -29,7 +28,7 @@ def get_logger(name: str, level: int = logging.INFO) -> logging.Logger:
     return logger
 
 
-def configure_logging(level: int = logging.INFO, log_file: Optional[str] = None) -> None:
+def configure_logging(level: int = logging.INFO, log_file: str | None = None) -> None:
     """Reconfigure the root logger, optionally adding a file handler."""
     global _CONFIGURED
     # Remove any existing handlers to avoid file locking
@@ -43,7 +42,5 @@ def configure_logging(level: int = logging.INFO, log_file: Optional[str] = None)
         fh = logging.FileHandler(log_file, encoding="utf-8")
         fh.setFormatter(logging.Formatter(DEFAULT_FORMAT))
         handlers.append(fh)
-    logging.basicConfig(
-        handlers=handlers, level=level, format=DEFAULT_FORMAT, force=True
-    )
+    logging.basicConfig(handlers=handlers, level=level, format=DEFAULT_FORMAT, force=True)
     _CONFIGURED = True

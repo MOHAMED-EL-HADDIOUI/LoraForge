@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from peft import LoraConfig, get_peft_model as peft_get_peft_model
-from peft import PeftModel
-from transformers import PreTrainedModel
-
-from src.config import LoRAConfig
+from peft import LoraConfig, PeftModel
+from peft import get_peft_model as peft_get_peft_model
 from src.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from src.config import LoRAConfig
+    from transformers import PreTrainedModel
 
 logger = get_logger(__name__)
 
@@ -38,7 +39,7 @@ def get_peft_model(model: PreTrainedModel, peft_config: LoraConfig) -> PeftModel
         peft_config.target_modules,
     )
     peft_model = peft_get_peft_model(model, peft_config)
-    return peft_model
+    return peft_model  # type: ignore[return-value]  # PeftMixedModel not produced for causal-LM configs
 
 
 def count_trainable_params(model: PreTrainedModel) -> dict[str, Any]:

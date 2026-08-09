@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import matplotlib
+
 matplotlib.use("Agg")  # Non-interactive backend
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
-
-from src.benchmarking.compare import ComparisonTable
-from src.benchmarking.evaluator import ModelBenchmarkResults
 from src.utils.io import ensure_dir, save_json, save_yaml
 from src.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from src.benchmarking.compare import ComparisonTable
+    from src.benchmarking.evaluator import ModelBenchmarkResults
 
 logger = get_logger(__name__)
 
@@ -125,118 +127,132 @@ class ReportGenerator:
         ]
 
         if cleaning_report:
-            lines.extend([
-                "### Cleaning Statistics",
-                "",
-                f"- Initial samples: {cleaning_report.get('initial_samples', 'N/A')}",
-                f"- Final samples: {cleaning_report.get('final_samples', 'N/A')}",
-                f"- Removed: {cleaning_report.get('removed_rows', 'N/A')} "
-                f"({cleaning_report.get('percentage_removed', 'N/A')}%)",
-                "",
-            ])
+            lines.extend(
+                [
+                    "### Cleaning Statistics",
+                    "",
+                    f"- Initial samples: {cleaning_report.get('initial_samples', 'N/A')}",
+                    f"- Final samples: {cleaning_report.get('final_samples', 'N/A')}",
+                    f"- Removed: {cleaning_report.get('removed_rows', 'N/A')} "
+                    f"({cleaning_report.get('percentage_removed', 'N/A')}%)",
+                    "",
+                ]
+            )
 
         if dedup_report:
-            lines.extend([
-                "### Deduplication Statistics",
-                "",
-                f"- Strategy: {dedup_report.get('strategy', 'N/A')}",
-                f"- Original samples: {dedup_report.get('original_samples', 'N/A')}",
-                f"- Removed duplicates: {dedup_report.get('removed_duplicates', 'N/A')}",
-                f"- Duplicate percentage: {dedup_report.get('duplicate_percentage', 'N/A')}%",
-                "",
-            ])
+            lines.extend(
+                [
+                    "### Deduplication Statistics",
+                    "",
+                    f"- Strategy: {dedup_report.get('strategy', 'N/A')}",
+                    f"- Original samples: {dedup_report.get('original_samples', 'N/A')}",
+                    f"- Removed duplicates: {dedup_report.get('removed_duplicates', 'N/A')}",
+                    f"- Duplicate percentage: {dedup_report.get('duplicate_percentage', 'N/A')}%",
+                    "",
+                ]
+            )
 
         if split_report:
-            lines.extend([
-                "### Dataset Split",
-                "",
-                f"- Total: {split_report.get('total_samples', 'N/A')}",
-                f"- Train: {split_report.get('train_samples', 'N/A')}",
-                f"- Validation: {split_report.get('val_samples', 'N/A')}",
-                f"- Test: {split_report.get('test_samples', 'N/A')}",
-                "",
-            ])
+            lines.extend(
+                [
+                    "### Dataset Split",
+                    "",
+                    f"- Total: {split_report.get('total_samples', 'N/A')}",
+                    f"- Train: {split_report.get('train_samples', 'N/A')}",
+                    f"- Validation: {split_report.get('val_samples', 'N/A')}",
+                    f"- Test: {split_report.get('test_samples', 'N/A')}",
+                    "",
+                ]
+            )
 
-        lines.extend([
-            "---",
-            "",
-            "## 4. Training Configuration",
-            "",
-        ])
+        lines.extend(
+            [
+                "---",
+                "",
+                "## 4. Training Configuration",
+                "",
+            ]
+        )
 
         if training_report:
-            lines.extend([
-                f"- **Model**: {training_report.get('experiment_name', 'N/A')}",
-                f"- **Output dir**: {training_report.get('output_dir', 'N/A')}",
-                f"- **Train samples**: {training_report.get('train_samples', 'N/A')}",
-                f"- **Val samples**: {training_report.get('val_samples', 'N/A')}",
-                f"- **Epochs**: {training_report.get('num_epochs', 'N/A')}",
-                f"- **Batch size**: {training_report.get('train_batch_size', 'N/A')}",
-                f"- **Gradient accumulation**: {training_report.get('gradient_accumulation_steps', 'N/A')}",
-                f"- **Effective batch size**: {training_report.get('effective_batch_size', 'N/A')}",
-                f"- **Learning rate**: {training_report.get('learning_rate', 'N/A')}",
-                f"- **LR scheduler**: {training_report.get('lr_scheduler', 'N/A')}",
-                f"- **Optimizer**: {training_report.get('optim', 'N/A')}",
-                f"- **Mixed precision**: {training_report.get('mixed_precision', 'N/A')}",
-                f"- **Total steps**: {training_report.get('total_steps', 'N/A')}",
-                f"- **Training time**: {training_report.get('training_time_seconds', 'N/A')}s",
-                f"- **Best metric ({training_report.get('best_metric_name', 'N/A')})**: "
-                f"{training_report.get('best_metric', 'N/A')}",
-                f"- **Trainable params**: {training_report.get('trainable_params', 'N/A'):,}",
-                f"- **Total params**: {training_report.get('total_params', 'N/A'):,}",
-                "",
-            ])
+            lines.extend(
+                [
+                    f"- **Model**: {training_report.get('experiment_name', 'N/A')}",
+                    f"- **Output dir**: {training_report.get('output_dir', 'N/A')}",
+                    f"- **Train samples**: {training_report.get('train_samples', 'N/A')}",
+                    f"- **Val samples**: {training_report.get('val_samples', 'N/A')}",
+                    f"- **Epochs**: {training_report.get('num_epochs', 'N/A')}",
+                    f"- **Batch size**: {training_report.get('train_batch_size', 'N/A')}",
+                    f"- **Gradient accumulation**: {training_report.get('gradient_accumulation_steps', 'N/A')}",
+                    f"- **Effective batch size**: {training_report.get('effective_batch_size', 'N/A')}",
+                    f"- **Learning rate**: {training_report.get('learning_rate', 'N/A')}",
+                    f"- **LR scheduler**: {training_report.get('lr_scheduler', 'N/A')}",
+                    f"- **Optimizer**: {training_report.get('optim', 'N/A')}",
+                    f"- **Mixed precision**: {training_report.get('mixed_precision', 'N/A')}",
+                    f"- **Total steps**: {training_report.get('total_steps', 'N/A')}",
+                    f"- **Training time**: {training_report.get('training_time_seconds', 'N/A')}s",
+                    f"- **Best metric ({training_report.get('best_metric_name', 'N/A')})**: "
+                    f"{training_report.get('best_metric', 'N/A')}",
+                    f"- **Trainable params**: {training_report.get('trainable_params', 'N/A'):,}",
+                    f"- **Total params**: {training_report.get('total_params', 'N/A'):,}",
+                    "",
+                ]
+            )
 
         if config:
             lora = config.get("lora", {})
-            lines.extend([
-                "### LoRA Configuration",
-                "",
-                f"- **Rank (r)**: {lora.get('r', 'N/A')}",
-                f"- **Alpha**: {lora.get('lora_alpha', 'N/A')}",
-                f"- **Dropout**: {lora.get('lora_dropout', 'N/A')}",
-                f"- **Target modules**: {lora.get('target_modules', 'N/A')}",
-                f"- **Bias**: {lora.get('bias', 'N/A')}",
-                "",
-            ])
+            lines.extend(
+                [
+                    "### LoRA Configuration",
+                    "",
+                    f"- **Rank (r)**: {lora.get('r', 'N/A')}",
+                    f"- **Alpha**: {lora.get('lora_alpha', 'N/A')}",
+                    f"- **Dropout**: {lora.get('lora_dropout', 'N/A')}",
+                    f"- **Target modules**: {lora.get('target_modules', 'N/A')}",
+                    f"- **Bias**: {lora.get('bias', 'N/A')}",
+                    "",
+                ]
+            )
 
-        lines.extend([
-            "---",
-            "",
-            "## 5. Benchmark Results",
-            "",
-            f"- **Test samples**: {base_results.metrics.num_samples}",
-            f"- **Base model**: {base_results.model_name}",
-            f"- **Fine-tuned model**: {tuned_results.model_name}",
-            "",
-            "### Performance",
-            "",
-            f"- Base avg latency: {base_results.avg_latency_ms:.2f} ms",
-            f"- Tuned avg latency: {tuned_results.avg_latency_ms:.2f} ms",
-            f"- Base tokens/sec: {base_results.avg_tokens_per_second:.2f}",
-            f"- Tuned tokens/sec: {tuned_results.avg_tokens_per_second:.2f}",
-            "",
-            "---",
-            "",
-            "## 6. Visualizations",
-            "",
-            "### Metric Comparison",
-            "",
-            "![Metric Comparison](charts/metric_comparison.png)",
-            "",
-            "### Radar Chart",
-            "",
-            "![Radar Chart](charts/radar_chart.png)",
-            "",
-            "### Latency Comparison",
-            "",
-            "![Latency Comparison](charts/latency_chart.png)",
-            "",
-            "---",
-            "",
-            "## 7. Environment",
-            "",
-        ])
+        lines.extend(
+            [
+                "---",
+                "",
+                "## 5. Benchmark Results",
+                "",
+                f"- **Test samples**: {base_results.metrics.num_samples}",
+                f"- **Base model**: {base_results.model_name}",
+                f"- **Fine-tuned model**: {tuned_results.model_name}",
+                "",
+                "### Performance",
+                "",
+                f"- Base avg latency: {base_results.avg_latency_ms:.2f} ms",
+                f"- Tuned avg latency: {tuned_results.avg_latency_ms:.2f} ms",
+                f"- Base tokens/sec: {base_results.avg_tokens_per_second:.2f}",
+                f"- Tuned tokens/sec: {tuned_results.avg_tokens_per_second:.2f}",
+                "",
+                "---",
+                "",
+                "## 6. Visualizations",
+                "",
+                "### Metric Comparison",
+                "",
+                "![Metric Comparison](charts/metric_comparison.png)",
+                "",
+                "### Radar Chart",
+                "",
+                "![Radar Chart](charts/radar_chart.png)",
+                "",
+                "### Latency Comparison",
+                "",
+                "![Latency Comparison](charts/latency_chart.png)",
+                "",
+                "---",
+                "",
+                "## 7. Environment",
+                "",
+            ]
+        )
 
         if env_metadata:
             lines.append("| Package | Version |")
@@ -245,16 +261,18 @@ class ReportGenerator:
                 lines.append(f"| {pkg} | {ver} |")
             lines.append("")
 
-        lines.extend([
-            "---",
-            "",
-            "## 8. Conclusions",
-            "",
-            comparison.verdict,
-            "",
-            "### Key Findings",
-            "",
-        ])
+        lines.extend(
+            [
+                "---",
+                "",
+                "## 8. Conclusions",
+                "",
+                comparison.verdict,
+                "",
+                "### Key Findings",
+                "",
+            ]
+        )
 
         for row in comparison.rows:
             if abs(row.improvement_pct) > 5:
@@ -264,13 +282,15 @@ class ReportGenerator:
                     f"({row.base_value:.4f} → {row.tuned_value:.4f})"
                 )
 
-        lines.extend([
-            "",
-            "---",
-            "",
-            "*Report generated by LoraForge — evidence over intuition.*",
-            "",
-        ])
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "*Report generated by LoraForge — evidence over intuition.*",
+                "",
+            ]
+        )
 
         return "\n".join(lines)
 
@@ -281,9 +301,11 @@ class ReportGenerator:
     ) -> None:
         """Generate a bar chart comparing base vs tuned metrics."""
         # Filter to text metrics only (skip performance)
-        text_metrics = [r for r in comparison.rows if r.metric not in (
-            "Latency (ms)", "Tokens/sec", "Memory (GB)"
-        )]
+        text_metrics = [
+            r
+            for r in comparison.rows
+            if r.metric not in ("Latency (ms)", "Tokens/sec", "Memory (GB)")
+        ]
         if not text_metrics:
             return
 
@@ -316,9 +338,11 @@ class ReportGenerator:
         charts_dir: Path,
     ) -> None:
         """Generate a radar chart comparing base vs tuned."""
-        text_metrics = [r for r in comparison.rows if r.metric not in (
-            "Latency (ms)", "Tokens/sec", "Memory (GB)"
-        )]
+        text_metrics = [
+            r
+            for r in comparison.rows
+            if r.metric not in ("Latency (ms)", "Tokens/sec", "Memory (GB)")
+        ]
         if len(text_metrics) < 3:
             return
 
@@ -327,9 +351,9 @@ class ReportGenerator:
         tuned_vals = [r.tuned_value for r in text_metrics]
 
         # Normalize to [0, 1]
-        max_vals = [max(abs(b), abs(t), 1e-9) for b, t in zip(base_vals, tuned_vals)]
-        base_norm = [b / m for b, m in zip(base_vals, max_vals)]
-        tuned_norm = [t / m for t, m in zip(tuned_vals, max_vals)]
+        max_vals = [max(abs(b), abs(t), 1e-9) for b, t in zip(base_vals, tuned_vals, strict=True)]
+        base_norm = [b / m for b, m in zip(base_vals, max_vals, strict=True)]
+        tuned_norm = [t / m for t, m in zip(tuned_vals, max_vals, strict=True)]
 
         num_vars = len(metrics)
         angles = np.linspace(0, 2 * np.pi, num_vars, endpoint=False).tolist()
@@ -395,18 +419,34 @@ class ReportGenerator:
         if not train_loss and not eval_loss:
             return
 
-        fig, axes = plt.subplots(1, 2 if learning_rate else 1, figsize=(14 if learning_rate else 7, 5))
+        fig, axes = plt.subplots(
+            1, 2 if learning_rate else 1, figsize=(14 if learning_rate else 7, 5)
+        )
         if not isinstance(axes, np.ndarray):
             axes = [axes]
 
         # Training / Validation Loss
         ax = axes[0]
         if train_loss:
-            ax.plot(range(1, len(train_loss) + 1), train_loss, "o-", label="Train Loss",
-                    color="#4A90D9", linewidth=2, markersize=3)
+            ax.plot(
+                range(1, len(train_loss) + 1),
+                train_loss,
+                "o-",
+                label="Train Loss",
+                color="#4A90D9",
+                linewidth=2,
+                markersize=3,
+            )
         if eval_loss:
-            ax.plot(range(1, len(eval_loss) + 1), eval_loss, "s-", label="Eval Loss",
-                    color="#E67E22", linewidth=2, markersize=3)
+            ax.plot(
+                range(1, len(eval_loss) + 1),
+                eval_loss,
+                "s-",
+                label="Eval Loss",
+                color="#E67E22",
+                linewidth=2,
+                markersize=3,
+            )
         ax.set_xlabel("Step / Epoch")
         ax.set_ylabel("Loss")
         ax.set_title("Training & Validation Loss")
@@ -443,7 +483,9 @@ class ReportGenerator:
 
         # Extract unique ranks and alphas
         ranks = sorted({r.get("params", {}).get("lora", {}).get("r", 0) for r in sweep_results})
-        alphas = sorted({r.get("params", {}).get("lora", {}).get("lora_alpha", 0) for r in sweep_results})
+        alphas = sorted(
+            {r.get("params", {}).get("lora", {}).get("lora_alpha", 0) for r in sweep_results}
+        )
 
         if len(ranks) < 2 or len(alphas) < 2:
             return

@@ -87,7 +87,7 @@ class Leaderboard:
             entry["rank"] = i + 1
 
         # Determine columns
-        columns = ["rank"] + [k for k in sorted_entries[0].keys() if k != "rank"]
+        columns = ["rank"] + [k for k in sorted_entries[0] if k != "rank"]
 
         output_path = self.output_dir / filename
         with output_path.open("w", encoding="utf-8", newline="") as fh:

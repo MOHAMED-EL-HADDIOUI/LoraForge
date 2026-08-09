@@ -3,12 +3,36 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from src.benchmarking.evaluator import ModelBenchmarkResults
 from src.utils.logging import get_logger
 
+if TYPE_CHECKING:
+    from src.benchmarking.evaluator import ModelBenchmarkResults
+
 logger = get_logger(__name__)
+
+# Metrics where a lower value is better. Improvement for these is always
+# computed as (base - tuned) so that a positive improvement uniformly means
+# "the fine-tuned model performed better".
+LOWER_IS_BETTER = {
+    "Perplexity",
+    "Latency (ms)",
+    "Memory (GB)",
+    "Est. Cost ($)",
+}
+
+# Performance/cost metrics are reported in the table but must never drive
+# the verdict on whether fine-tuning helped - only text-quality metrics do.
+HARDWARE_METRICS = {
+    "Latency (ms)",
+    "Memory (GB)",
+    "Est. Cost ($)",
+    "Tokens/sec",
+}
+
+# Fallback keywords when a metric name is not explicitly mapped above.
+_LOWER_IS_BETTER_KEYWORDS = {"latency", "perplexity", "time", "memory"}
 
 
 @dataclass
@@ -60,50 +84,54 @@ class ComparisonTable:
 
     @property
     def verdict(self) -> str:
-        """Determine if fine-tuning was worth it based on metrics."""
-        improvements = 0
-        regressions = 0
-        lower_better = {"Latency (ms)", "Memory (GB)", "Est. Cost ($)"}
-        for row in self.rows:
-            if row.metric in lower_better:
-                # Lower is better: positive improvement = tuned is better
-                if row.improvement > 0:
-                    improvements += 1
-                elif row.improvement < 0:
-                    regressions += 1
-            else:
-                # Higher is better
-                if row.improvement > 0:
-                    improvements += 1
-                elif row.improvement < 0:
-                    regressions += 1
-
-        total = len(self.rows)
+        """Determine if fine-tuning was worth it based on quality metrics."""
+        quality_rows = [r for r in self.rows if r.metric not in HARDWARE_METRICS]
+        total = len(quality_rows)
         if total == 0:
             return "No metrics to evaluate."
 
+        # Improvement is already direction-normalised, so a positive value
+        # always means the fine-tuned model did better.
+        improvements = sum(1 for r in quality_rows if r.improvement > 0)
+        regressions = sum(1 for r in quality_rows if r.improvement < 0)
+
         if improvements >= total * 0.6:
             return (
-                f"✅ **Fine-tuning was worth it.** {improvements}/{total} metrics improved."
+                f"✅ **Fine-tuning was worth it.** {improvements}/{total} quality metrics improved."
             )
         if regressions >= total * 0.6:
             return (
                 f"❌ **Fine-tuning was NOT worth it.** "
-                f"{regressions}/{total} metrics regressed."
+                f"{regressions}/{total} quality metrics regressed."
             )
         return (
-            f"⚠️ **Mixed results.** {improvements}/{total} metrics improved, "
+            f"⚠️ **Mixed results.** {improvements}/{total} quality metrics improved, "
             f"{regressions}/{total} regressed. Further investigation recommended."
         )
+
+    @property
+    def verdict_level(self) -> str:
+        """Structured verdict category: good/bad/mixed/empty."""
+        quality_rows = [r for r in self.rows if r.metric not in HARDWARE_METRICS]
+        total = len(quality_rows)
+        if total == 0:
+            return "empty"
+        improvements = sum(1 for r in quality_rows if r.improvement > 0)
+        regressions = sum(1 for r in quality_rows if r.improvement < 0)
+        if improvements >= total * 0.6:
+            return "good"
+        if regressions >= total * 0.6:
+            return "bad"
+        return "mixed"
 
 
 def _get_direction(metric_name: str) -> str:
     """Return ↑ if higher is better, ↓ if lower is better."""
-    lower_better = {"latency", "perplexity", "time", "memory"}
+    if metric_name in LOWER_IS_BETTER:
+        return "↓"
     name_lower = metric_name.lower().replace(" ", "_")
-    for lb in lower_better:
-        if lb in name_lower:
-            return "↓"
+    if any(keyword in name_lower for keyword in _LOWER_IS_BETTER_KEYWORDS):
+        return "↓"
     return "↑"
 
 
@@ -127,7 +155,6 @@ def compare_results(
         "rouge_2": "ROUGE-2",
         "rouge_l": "ROUGE-L",
         "bertscore_f1": "BERTScore F1",
-        "perplexity": "Perplexity",
         "token_accuracy": "Token Accuracy",
     }
 
@@ -136,14 +163,10 @@ def compare_results(
         tuned_val = float(tuned_metrics.get(key, 0.0))
         direction = _get_direction(label)
 
-        if direction == "↑":
-            improvement = tuned_val - base_val
-        else:
-            improvement = base_val - tuned_val  # negative = improvement
+        # negative improvement means the tuned model is worse
+        improvement = tuned_val - base_val if direction == "↑" else base_val - tuned_val
 
-        improvement_pct = (
-            (improvement / max(abs(base_val), 1e-9)) * 100 if base_val != 0 else 0.0
-        )
+        improvement_pct = (improvement / max(abs(base_val), 1e-9)) * 100 if base_val != 0 else 0.0
 
         rows.append(
             ComparisonRow(
@@ -166,14 +189,9 @@ def compare_results(
 
     for label, base_val, tuned_val in performance_rows:
         direction = _get_direction(label)
-        if direction == "↑":
-            improvement = tuned_val - base_val
-        else:
-            improvement = base_val - tuned_val
+        improvement = tuned_val - base_val if direction == "↑" else base_val - tuned_val
 
-        improvement_pct = (
-            (improvement / max(abs(base_val), 1e-9)) * 100 if base_val != 0 else 0.0
-        )
+        improvement_pct = (improvement / max(abs(base_val), 1e-9)) * 100 if base_val != 0 else 0.0
 
         rows.append(
             ComparisonRow(

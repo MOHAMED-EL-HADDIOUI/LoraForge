@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, patch
-
-import pytest
+from unittest.mock import MagicMock
 
 from src.training.callbacks import MemoryCallback, SpeedCallback, get_default_callbacks
 from src.training.checkpoint import find_best_checkpoint, list_checkpoints, load_training_state

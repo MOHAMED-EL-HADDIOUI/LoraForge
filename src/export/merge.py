@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING
 
 import torch
 from peft import PeftModel
-from transformers import PreTrainedModel
-
-from src.config import ModelConfig
 from src.models.base_model import load_base_model
-from src.models.tokenizer import load_tokenizer
 from src.utils.io import ensure_dir
 from src.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from src.config import ModelConfig
+    from transformers import PreTrainedModel
 
 logger = get_logger(__name__)
 

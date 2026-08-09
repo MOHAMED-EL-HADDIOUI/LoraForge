@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 import tempfile
-from pathlib import Path
 from unittest.mock import MagicMock, patch
-
-import pytest
 
 from src.config import TrainingConfig
 from src.training.trainer import SFTTrainerManager, TrainingReport, run_training
@@ -63,7 +60,9 @@ class TestSFTTrainerManager:
 
         mock_model = MagicMock()
         mock_model.config.max_seq_length = 512
-        mock_model.parameters.return_value = iter([MagicMock(numel=lambda: 1000, requires_grad=True)])
+        mock_model.parameters.return_value = iter(
+            [MagicMock(numel=lambda: 1000, requires_grad=True)]
+        )
         mock_tokenizer = MagicMock()
         mock_dataset = MagicMock()
         mock_dataset.__len__ = lambda self: 10

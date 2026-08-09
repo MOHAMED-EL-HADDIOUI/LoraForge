@@ -6,12 +6,13 @@ Supports instruction, chat, completion, and conversation dataset formats.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
-
-from datasets import Dataset
+from typing import TYPE_CHECKING, Any
 
 from src.config import DatasetFormat
 from src.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from datasets import Dataset  # type: ignore[attr-defined]
 
 logger = get_logger(__name__)
 
@@ -61,7 +62,7 @@ class InstructionFormatter(Formatter):
         return {"text": prompt}
 
     def extract_reference(self, example: dict[str, Any]) -> str:
-        return example.get(self.output_column, "").strip()
+        return str(example.get(self.output_column, "")).strip()
 
 
 class ChatFormatter(Formatter):
@@ -99,7 +100,7 @@ class ChatFormatter(Formatter):
         messages = example.get(self.messages_column, [])
         for msg in reversed(messages):
             if msg.get("role") == "assistant":
-                return msg.get("content", "").strip()
+                return str(msg.get("content", "")).strip()
         return ""
 
 
@@ -114,7 +115,7 @@ class CompletionFormatter(Formatter):
         return {"text": text}
 
     def extract_reference(self, example: dict[str, Any]) -> str:
-        text = example.get(self.text_column, "").strip()
+        text = str(example.get(self.text_column, "")).strip()
         # For completion, return the full text as reference
         return text
 
@@ -155,7 +156,7 @@ class ConversationFormatter(Formatter):
         messages = example.get(self.messages_column, [])
         for msg in reversed(messages):
             if msg.get("role") == "assistant":
-                return msg.get("content", "").strip()
+                return str(msg.get("content", "")).strip()
         return ""
 
 

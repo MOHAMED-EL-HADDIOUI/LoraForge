@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from src.config import LoRAConfig, ModelConfig, QuantizationConfig
 from src.models.lora import count_trainable_params, get_lora_config
 
 
 class TestLoRAConfig:
     def test_get_lora_config(self) -> None:
-        config = LoRAConfig(r=16, lora_alpha=32, lora_dropout=0.1, target_modules=["q_proj", "v_proj"])
+        config = LoRAConfig(
+            r=16, lora_alpha=32, lora_dropout=0.1, target_modules=["q_proj", "v_proj"]
+        )
         peft_config = get_lora_config(config)
         assert peft_config.r == 16
         assert peft_config.lora_alpha == 32
@@ -46,6 +46,7 @@ class TestBaseModelLoader:
     @patch("src.models.base_model.AutoModelForCausalLM")
     def test_load_no_quantization(self, mock_auto: MagicMock) -> None:
         from src.models.base_model import BaseModelLoader
+
         config = ModelConfig(
             name_or_path="test/model",
             quantization=QuantizationConfig(enabled=False),
@@ -63,6 +64,7 @@ class TestBaseModelLoader:
     @patch("src.models.base_model.AutoModelForCausalLM")
     def test_load_with_quantization(self, mock_auto: MagicMock) -> None:
         from src.models.base_model import BaseModelLoader
+
         config = ModelConfig(
             name_or_path="test/model",
             quantization=QuantizationConfig(enabled=True, load_in_4bit=True),
@@ -72,7 +74,7 @@ class TestBaseModelLoader:
         mock_model.num_parameters.return_value = 1000
         mock_auto.from_pretrained.return_value = mock_model
 
-        model = loader.load(device_map="cpu")
+        loader.load(device_map="cpu")
         call_kwargs = mock_auto.from_pretrained.call_args[1]
         assert "quantization_config" in call_kwargs
 
@@ -81,6 +83,7 @@ class TestTokenizerLoader:
     @patch("src.models.tokenizer.AutoTokenizer")
     def test_load(self, mock_auto: MagicMock) -> None:
         from src.models.tokenizer import TokenizerLoader
+
         config = ModelConfig(name_or_path="test/model")
         loader = TokenizerLoader(config)
 
@@ -98,6 +101,7 @@ class TestTokenizerLoader:
     @patch("src.models.tokenizer.AutoTokenizer")
     def test_load_with_existing_pad(self, mock_auto: MagicMock) -> None:
         from src.models.tokenizer import TokenizerLoader
+
         config = ModelConfig(name_or_path="test/model")
         loader = TokenizerLoader(config)
 

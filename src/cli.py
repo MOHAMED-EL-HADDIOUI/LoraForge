@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-import sys
+import functools
 from pathlib import Path
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Annotated, Any
 
+import torch
 import typer
-from typing_extensions import Annotated
-
 from src.benchmarking.compare import compare_results
 from src.benchmarking.evaluator import BenchmarkRunner
+from src.benchmarking.leaderboard import Leaderboard
+from src.benchmarking.model_card import ModelCardGenerator
 from src.benchmarking.report import ReportGenerator
 from src.config import ExperimentConfig
 from src.dataset.cleaner import DatasetCleaner
@@ -27,14 +28,18 @@ from src.sweeps.lora_search import LoRASweeper
 from src.training.trainer import SFTTrainerManager
 from src.utils.io import (
     environment_metadata,
-    git_commit_hash,
-    gpu_info,
+    load_json,
     load_yaml,
     save_json,
     save_yaml,
 )
 from src.utils.logging import configure_logging, get_logger
-from src.utils.seed import set_seed, get_device
+from src.utils.seed import set_seed
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from src.config import ModelConfig
 
 logger = get_logger(__name__)
 
@@ -44,6 +49,56 @@ app = typer.Typer(
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
+
+
+def _run_safely(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Wrap a Typer command so failures surface as a friendly error."""
+
+    @functools.wraps(func)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return func(*args, **kwargs)
+        except typer.Exit:
+            raise
+        except Exception as exc:
+            logger.exception("Command failed")
+            typer.echo(f"❌ {type(exc).__name__}: {exc}", err=True)
+            raise typer.Exit(1) from exc
+
+    return wrapper
+
+
+def _require_dataset_source(config: ExperimentConfig) -> None:
+    """Abort early when a clearly-local dataset source does not exist."""
+    source = config.dataset.source
+    if source.startswith(("http://", "https://", "hf://")) or Path(source).exists():
+        return
+    # Dataset ids like "org/dataset" are resolved by the Hub at load time;
+    # only clearly-local paths are flagged here.
+    if source.startswith(("datasets/", "./", ".\\")) or source.endswith(
+        (".json", ".jsonl", ".parquet")
+    ):
+        raise FileNotFoundError(f"Dataset source not found: {source}")
+
+
+def _require_cuda_device(config: ExperimentConfig) -> None:
+    """Abort early when QLoRA is requested without a usable CUDA GPU."""
+    if config.model.quantization.enabled and not torch.cuda.is_available():
+        typer.echo(
+            "❌ 4-bit QLoRA (quantization.enabled: true) requires a CUDA GPU.\n"
+            "   Set `quantization: {enabled: false}` in your model config to run on CPU.",
+            err=True,
+        )
+        raise typer.Exit(1)
+
+
+def _warn_report_to(config: ExperimentConfig) -> None:
+    """Remind users that an offline run needs report_to disabled."""
+    if "wandb" in config.training.report_to:
+        typer.echo(
+            "⚠️  training.report_to includes 'wandb'. Run `wandb login`, or set "
+            "`report_to: []` in your training config for offline runs.\n"
+        )
 
 
 def _load_config(config_path: str) -> ExperimentConfig:
@@ -108,23 +163,36 @@ def _setup_training(config: ExperimentConfig) -> tuple:
 
     # Apply PEFT
     from src.models.lora import get_lora_config, get_peft_model
+
     peft_config = get_lora_config(config.lora)
-    model = get_peft_model(model, peft_config)
+    model = get_peft_model(model, peft_config)  # type: ignore[assignment]
     print_trainable_params(model)
 
-    return model, tokenizer, train_dataset, eval_dataset, cleaning_report, dedup_report, split_report
+    return (
+        model,
+        tokenizer,
+        train_dataset,
+        eval_dataset,
+        cleaning_report,
+        dedup_report,
+        split_report,
+    )
 
 
 @app.command()
 def clean(
-    config: Annotated[str, typer.Argument(help="Path to experiment config YAML.")] = "configs/dataset.yaml",
-    output: Annotated[Optional[str], typer.Option("--output", "-o", help="Output path for cleaned dataset.")] = None,
+    config: Annotated[
+        str, typer.Argument(help="Path to experiment config YAML.")
+    ] = "configs/dataset.yaml",
+    output: Annotated[
+        str | None, typer.Option("--output", "-o", help="Output path for cleaned dataset.")
+    ] = None,
 ) -> None:
     """Clean a dataset and save it to disk."""
     configure_logging()
     logger.info("Cleaning dataset using config: %s", config)
 
-    experiment_config = ExperimentConfig(dataset=load_yaml(config))
+    experiment_config = ExperimentConfig.model_validate({"dataset": load_yaml(config)})
     loader = DatasetLoader(experiment_config.dataset)
     dataset = loader.load()
 
@@ -144,9 +212,14 @@ def clean(
 
 
 @app.command()
+@_run_safely
 def train(
-    config: Annotated[str, typer.Argument(help="Path to experiment config YAML.")] = "configs/dataset.yaml",
-    experiment_name: Annotated[Optional[str], typer.Option("--name", "-n", help="Experiment name (overrides config).")] = None,
+    config: Annotated[
+        str, typer.Argument(help="Path to experiment config YAML.")
+    ] = "configs/dataset.yaml",
+    experiment_name: Annotated[
+        str | None, typer.Option("--name", "-n", help="Experiment name (overrides config).")
+    ] = None,
 ) -> None:
     """Fine-tune a model using LoRA/QLoRA."""
     configure_logging()
@@ -154,6 +227,10 @@ def train(
 
     raw_config = load_yaml(config)
     experiment_config = ExperimentConfig(**raw_config)
+
+    _require_dataset_source(experiment_config)
+    _require_cuda_device(experiment_config)
+    _warn_report_to(experiment_config)
 
     if experiment_name:
         experiment_config.experiment_name = experiment_name
@@ -178,7 +255,11 @@ def train(
 
     # Export adapter
     exporter = AdapterExporter(
-        output_dir=str(Path(experiment_config.training.output_dir) / experiment_config.experiment_name / "adapter")
+        output_dir=str(
+            Path(experiment_config.training.output_dir)
+            / experiment_config.experiment_name
+            / "adapter"
+        )
     )
     adapter_path = exporter.export(model, adapter_name="final_adapter")
 
@@ -188,7 +269,7 @@ def train(
     save_json(training_report.to_dict(), output_dir / "training_report.json")
     save_yaml(raw_config, output_dir / "config.yaml")
 
-    typer.echo(f"\n✅ Training complete!")
+    typer.echo("\n✅ Training complete!")
     typer.echo(f"   Experiment: {experiment_config.experiment_name}")
     typer.echo(f"   Output: {output_dir}")
     typer.echo(f"   Adapter: {adapter_path}")
@@ -196,10 +277,17 @@ def train(
 
 
 @app.command()
+@_run_safely
 def benchmark(
-    config: Annotated[str, typer.Argument(help="Path to experiment config YAML.")] = "configs/dataset.yaml",
-    adapter_path: Annotated[str, typer.Option("--adapter", "-a", help="Path to LoRA adapter.")] = "outputs/adapters/lora_adapter",
-    experiment: Annotated[Optional[str], typer.Option("--experiment", "-e", help="Experiment name.")] = None,
+    config: Annotated[
+        str, typer.Argument(help="Path to experiment config YAML.")
+    ] = "configs/dataset.yaml",
+    adapter_path: Annotated[
+        str, typer.Option("--adapter", "-a", help="Path to LoRA adapter.")
+    ] = "outputs/adapters/lora_adapter",
+    experiment: Annotated[
+        str | None, typer.Option("--experiment", "-e", help="Experiment name.")
+    ] = None,
 ) -> None:
     """Benchmark base vs fine-tuned model on the same test set."""
     configure_logging()
@@ -207,6 +295,18 @@ def benchmark(
 
     raw_config = load_yaml(config)
     experiment_config = ExperimentConfig(**raw_config)
+
+    _require_dataset_source(experiment_config)
+    _require_cuda_device(experiment_config)
+    _warn_report_to(experiment_config)
+
+    if not Path(adapter_path).exists():
+        typer.echo(
+            f"❌ LoRA adapter not found: {adapter_path}\n"
+            "   Run `loraforge train` first, then pass --adapter/path/to/adapter.",
+            err=True,
+        )
+        raise typer.Exit(1)
 
     # Load dataset
     loader = DatasetLoader(experiment_config.dataset)
@@ -246,8 +346,9 @@ def benchmark(
     test_dataset = formatter.format_dataset(test_dataset)
 
     # Extract reference outputs
-    def extract_ref(ex):
+    def extract_ref(ex: dict[str, Any]) -> dict[str, str]:
         return {"output": formatter.extract_reference(ex)}
+
     test_dataset = test_dataset.map(extract_ref, desc="Extracting references")
 
     # Tokenizer
@@ -268,12 +369,15 @@ def benchmark(
         model_name="base",
     )
     del base_model
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     # Fine-tuned model
     typer.echo("Loading fine-tuned model...")
     from peft import PeftModel
+
     tuned_model = load_base_model(experiment_config.model)
-    tuned_model = PeftModel.from_pretrained(tuned_model, adapter_path)
+    tuned_model = PeftModel.from_pretrained(tuned_model, adapter_path)  # type: ignore[assignment]
 
     tuned_results = runner.run(
         tuned_model,
@@ -281,6 +385,8 @@ def benchmark(
         model_name="fine-tuned",
     )
     del tuned_model
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     # Compare
     comparison = compare_results(base_results, tuned_results)
@@ -304,16 +410,47 @@ def benchmark(
     typer.echo(f"\n📊 Verdict: {comparison.verdict}")
     typer.echo(f"\n📄 Report: {report_path}")
 
-    # Save comparison table
+    # Save comparison table and per-model results (incl. sample-level generations)
     output_dir = Path(experiment_config.training.output_dir) / exp_name
     output_dir.mkdir(parents=True, exist_ok=True)
     save_json(comparison.to_dict(), output_dir / "benchmark_comparison.json")
+    save_json(base_results.to_dict(), output_dir / "base_results.json")
+    save_json(tuned_results.to_dict(), output_dir / "fine_tuned_results.json")
+
+    # Append to the experiment leaderboard
+    leaderboard = Leaderboard(output_dir=experiment_config.benchmark.results_dir)
+    leaderboard.add_entry(
+        experiment_name=exp_name,
+        base_model=experiment_config.model.name_or_path,
+        lora_r=experiment_config.lora.r,
+        lora_alpha=experiment_config.lora.lora_alpha,
+        metrics=tuned_results.metrics.to_dict(),
+    )
+    leaderboard_csv = leaderboard.to_csv()
+    if leaderboard_csv:
+        typer.echo(f"🏆 Leaderboard: {leaderboard_csv}")
+
+    # Generate a model card next to the adapter
+    card_generator = ModelCardGenerator(output_dir=str(output_dir))
+    card_path = card_generator.generate(
+        experiment_name=exp_name,
+        base_model_id=experiment_config.model.name_or_path,
+        lora_config=experiment_config.lora.model_dump(),
+        comparison=comparison,
+        config=raw_config,
+    )
+    typer.echo(f"🪪 Model card: {card_path}")
 
 
 @app.command()
+@_run_safely
 def sweep(
-    config: Annotated[str, typer.Argument(help="Path to experiment config YAML.")] = "configs/dataset.yaml",
-    experiment_name: Annotated[Optional[str], typer.Option("--name", "-n", help="Experiment name.")] = None,
+    config: Annotated[
+        str, typer.Argument(help="Path to experiment config YAML.")
+    ] = "configs/dataset.yaml",
+    experiment_name: Annotated[
+        str | None, typer.Option("--name", "-n", help="Experiment name.")
+    ] = None,
 ) -> None:
     """Run automated LoRA hyperparameter sweep."""
     configure_logging()
@@ -324,6 +461,11 @@ def sweep(
     raw_config["sweep"]["enabled"] = True
 
     experiment_config = ExperimentConfig(**raw_config)
+
+    _require_dataset_source(experiment_config)
+    _require_cuda_device(experiment_config)
+    _warn_report_to(experiment_config)
+
     if experiment_name:
         experiment_config.experiment_name = experiment_name
 
@@ -356,7 +498,7 @@ def sweep(
     sweeper = LoRASweeper(experiment_config, splits)
     report = sweeper.run()
 
-    typer.echo(f"\n✅ Sweep complete!")
+    typer.echo("\n✅ Sweep complete!")
     typer.echo(f"   Trials: {report.n_trials}")
     if report.best_result:
         typer.echo(f"   Best params: {report.best_result.params}")
@@ -366,9 +508,13 @@ def sweep(
 @app.command()
 def export(
     adapter_path: Annotated[str, typer.Argument(help="Path to LoRA adapter.")],
-    output_dir: Annotated[str, typer.Option("--output", "-o", help="Output directory.")] = "outputs/merged",
+    output_dir: Annotated[
+        str, typer.Option("--output", "-o", help="Output directory.")
+    ] = "outputs/merged",
     model_name: Annotated[str, typer.Option("--name", "-n", help="Model name.")] = "merged_model",
-    model_id: Annotated[str, typer.Option("--model-id", "-m", help="Base model ID.")] = "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    model_id: Annotated[
+        str, typer.Option("--model-id", "-m", help="Base model ID.")
+    ] = "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
 ) -> None:
     """Export a merged model from a LoRA adapter."""
     configure_logging()
@@ -381,7 +527,8 @@ def export(
         "quantization": {"enabled": False, "load_in_4bit": False},
     }
     from src.config import ModelConfig
-    mc = ModelConfig(**model_config)
+
+    mc = ModelConfig.model_validate(model_config)
 
     path = merge_and_save(
         model_config=mc,
@@ -395,7 +542,9 @@ def export(
 @app.command()
 def report(
     experiment_dir: Annotated[str, typer.Argument(help="Path to experiment output directory.")],
-    output: Annotated[Optional[str], typer.Option("--output", "-o", help="Output report path.")] = None,
+    output: Annotated[
+        str | None, typer.Option("--output", "-o", help="Output report path.")
+    ] = None,
 ) -> None:
     """Regenerate the experiment report from saved results."""
     configure_logging()
@@ -413,6 +562,7 @@ def report(
         raise typer.Exit(1)
 
     from src.utils.io import load_json
+
     comparison_data = load_json(comparison_path)
 
     # Rebuild a simple markdown table from json
@@ -437,7 +587,7 @@ def report(
 @app.command()
 def html_report(
     experiment_dir: Annotated[str, typer.Argument(help="Path to experiment output directory.")],
-    output: Annotated[Optional[str], typer.Option("--output", "-o", help="Output HTML path.")] = None,
+    output: Annotated[str | None, typer.Option("--output", "-o", help="Output HTML path.")] = None,
 ) -> None:
     """Generate a rich HTML report from benchmark results."""
     configure_logging()
@@ -453,15 +603,18 @@ def html_report(
         raise typer.Exit(1)
 
     from src.benchmarking.compare import ComparisonRow, ComparisonTable
-    from src.benchmarking.evaluator import ModelBenchmarkResults, GenerationResult
-    from src.benchmarking.metrics import BenchmarkMetrics
+    from src.benchmarking.evaluator import ModelBenchmarkResults
     from src.benchmarking.html_report import HTMLReportGenerator
+    from src.benchmarking.metrics import BenchmarkMetrics
 
     comparison_data = load_json(comparison_path)
     rows = [
         ComparisonRow(
-            metric=r["metric"], base_value=r["base_value"], tuned_value=r["tuned_value"],
-            improvement=r["improvement"], improvement_pct=r["improvement_pct"],
+            metric=r["metric"],
+            base_value=r["base_value"],
+            tuned_value=r["tuned_value"],
+            improvement=r["improvement"],
+            improvement_pct=r["improvement_pct"],
             direction=r.get("direction", "↑"),
         )
         for r in comparison_data
@@ -485,16 +638,25 @@ def html_report(
 @app.command()
 def publish(
     adapter_path: Annotated[str, typer.Argument(help="Path to LoRA adapter.")],
-    repo_id: Annotated[str, typer.Option("--repo", "-r", help="HuggingFace repo id (e.g. user/model-name).")],
-    token: Annotated[Optional[str], typer.Option("--token", "-t", help="HuggingFace API token.")] = None,
-    model_id: Annotated[str, typer.Option("--model-id", "-m", help="Base model ID.")] = "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
-    experiment_name: Annotated[str, typer.Option("--name", "-n", help="Experiment name.")] = "loraforge-experiment",
+    repo_id: Annotated[
+        str, typer.Option("--repo", "-r", help="HuggingFace repo id (e.g. user/model-name).")
+    ],
+    token: Annotated[
+        str | None, typer.Option("--token", "-t", help="HuggingFace API token.")
+    ] = None,
+    model_id: Annotated[
+        str, typer.Option("--model-id", "-m", help="Base model ID.")
+    ] = "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    experiment_name: Annotated[
+        str, typer.Option("--name", "-n", help="Experiment name.")
+    ] = "loraforge-experiment",
 ) -> None:
     """Publish adapter, tokenizer, and model card to HuggingFace Hub."""
     configure_logging()
     logger.info("Publishing adapter to HuggingFace Hub: %s", repo_id)
 
     from pathlib import Path as P
+
     adapter_p = P(adapter_path)
     if not adapter_p.exists():
         typer.echo(f"❌ Adapter not found: {adapter_path}", err=True)
@@ -504,7 +666,7 @@ def publish(
         from huggingface_hub import HfApi
     except ImportError:
         typer.echo("❌ huggingface_hub not installed. Run: pip install huggingface_hub", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
     api = HfApi(token=token)
 
@@ -546,7 +708,6 @@ def merge_and_save(
     model_name: str = "merged_model",
 ) -> str:
     """Merge adapter into base model and save."""
-    from src.export.merge import ModelMerger
     model_loader = BaseModelLoader(model_config)
     base_model = model_loader.load(device_map="cpu")
     merger = ModelMerger(output_dir=output_dir)

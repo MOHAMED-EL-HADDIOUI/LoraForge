@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch, MagicMock
-
-import pytest
+from unittest.mock import MagicMock, patch
 
 from src.benchmarking.metrics import (
     BenchmarkMetrics,
     compute_all_metrics,
     compute_bertscore,
     compute_exact_match,
-    compute_rouge,
     compute_perplexity,
+    compute_rouge,
     compute_token_accuracy,
 )
 
@@ -48,6 +46,7 @@ class TestBertScore:
     @patch("src.benchmarking.metrics.bert_score", create=True)
     def test_computed(self, mock_bert: MagicMock) -> None:
         import torch
+
         mock_bert.score.return_value = (
             torch.tensor([0.9]),
             torch.tensor([0.85]),
@@ -76,27 +75,37 @@ class TestTokenAccuracy:
 
 class TestComputeAllMetrics:
     def test_empty(self) -> None:
-        metrics = compute_all_metrics([], [], compute_bertscore=False)
+        metrics = compute_all_metrics([], [], compute_bertscore_flag=False)
         assert metrics.num_samples == 0
 
     def test_with_token_accuracy(self) -> None:
         metrics = compute_all_metrics(
             ["hello world"],
             ["hello world"],
-            compute_bertscore=False,
+            compute_bertscore_flag=False,
             compute_token_accuracy_flag=True,
         )
         assert metrics.token_accuracy == 1.0
 
     def test_benchmark_metrics_to_dict(self) -> None:
         m = BenchmarkMetrics(
-            exact_match=0.5, bleu=0.6, rouge_l=0.7,
-            rouge_1=0.8, rouge_2=0.4,
-            bertscore_f1=0.9, bertscore_precision=0.85, bertscore_recall=0.88,
-            perplexity=5.0, token_accuracy=0.75, num_samples=10,
-            avg_latency_ms=100.0, avg_tokens_per_second=50.0,
-            avg_memory_gb=2.0, total_generation_time_s=10.0,
-            total_tokens_generated=500, estimated_cost_usd=0.0001,
+            exact_match=0.5,
+            bleu=0.6,
+            rouge_l=0.7,
+            rouge_1=0.8,
+            rouge_2=0.4,
+            bertscore_f1=0.9,
+            bertscore_precision=0.85,
+            bertscore_recall=0.88,
+            perplexity=5.0,
+            token_accuracy=0.75,
+            num_samples=10,
+            avg_latency_ms=100.0,
+            avg_tokens_per_second=50.0,
+            avg_memory_gb=2.0,
+            total_generation_time_s=10.0,
+            total_tokens_generated=500,
+            estimated_cost_usd=0.0001,
         )
         d = m.to_dict()
         assert d["exact_match"] == 0.5

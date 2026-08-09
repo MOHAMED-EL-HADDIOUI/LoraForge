@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import tempfile
 from pathlib import Path
-
-import pytest
-import yaml
 
 from src.utils.io import (
     dataset_hash,
@@ -85,6 +81,7 @@ class TestLoggingUtils:
 
     def test_configure_logging(self) -> None:
         import tempfile
+
         tmp = tempfile.mkdtemp()
         try:
             log_file = Path(tmp) / "test.log"
@@ -94,4 +91,5 @@ class TestLoggingUtils:
             assert log_file.exists()
         finally:
             import shutil
+
             shutil.rmtree(tmp, ignore_errors=True)

@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
-from typing import Optional
+from typing import Any, cast
 
 from src.utils.logging import get_logger
 
@@ -14,7 +13,7 @@ logger = get_logger(__name__)
 CHECKPOINT_PATTERN = re.compile(r"checkpoint-(\d+)")
 
 
-def find_best_checkpoint(output_dir: str | Path) -> Optional[str]:
+def find_best_checkpoint(output_dir: str | Path) -> str | None:
     """Find the best checkpoint directory in the output directory.
 
     Looks for the checkpoint with the lowest step number (first checkpoint)
@@ -51,14 +50,14 @@ def find_best_checkpoint(output_dir: str | Path) -> Optional[str]:
     return best_path
 
 
-def load_training_state(output_dir: str | Path) -> Optional[dict]:
+def load_training_state(output_dir: str | Path) -> dict[str, Any] | None:
     """Load training state from a checkpoint directory."""
     from src.utils.io import load_json
 
     output_dir = Path(output_dir)
     state_path = output_dir / "trainer_state.json"
     if state_path.exists():
-        return load_json(state_path)
+        return cast("dict[str, Any] | None", load_json(state_path))
     return None
 
 

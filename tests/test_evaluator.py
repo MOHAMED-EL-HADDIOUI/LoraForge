@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-import pytest
 from datasets import Dataset
-
-from src.benchmarking.evaluator import BenchmarkRunner, GenerationResult, ModelBenchmarkResults, run_benchmark
+from src.benchmarking.evaluator import (
+    BenchmarkRunner,
+    GenerationResult,
+    ModelBenchmarkResults,
+    run_benchmark,
+)
 from src.config import BenchmarkConfig, GenerationConfig
 
 
@@ -54,8 +57,16 @@ class TestBenchmarkRunner:
             compute_bertscore=False,
             compute_perplexity=False,
             batch_size=2,
-            generation=GenerationConfig(max_new_tokens=10, temperature=0.7, top_p=0.9, top_k=50,
-                                       do_sample=True, repetition_penalty=1.0, num_beams=1, seed=42),
+            generation=GenerationConfig(
+                max_new_tokens=10,
+                temperature=0.7,
+                top_p=0.9,
+                top_k=50,
+                do_sample=True,
+                repetition_penalty=1.0,
+                num_beams=1,
+                seed=42,
+            ),
         )
 
         mock_tokenizer = MagicMock()
@@ -75,12 +86,16 @@ class TestBenchmarkRunner:
         mock_model.generation_config = MagicMock()
         mock_model.generate.return_value = MagicMock()
         mock_model.generate.return_value.__getitem__ = lambda self, idx: MagicMock()
-        mock_model.generate.return_value.__getitem__(0).__getitem__ = lambda self, idx: MagicMock(shape=(15,))
+        mock_model.generate.return_value.__getitem__(0).__getitem__ = lambda self, idx: MagicMock(
+            shape=(15,)
+        )
 
-        dataset = Dataset.from_list([
-            {"text": "What is 2+2?", "output": "4"},
-            {"text": "What is 3+3?", "output": "6"},
-        ])
+        dataset = Dataset.from_list(
+            [
+                {"text": "What is 2+2?", "output": "4"},
+                {"text": "What is 3+3?", "output": "6"},
+            ]
+        )
 
         runner = BenchmarkRunner(config, mock_tokenizer)
         results = runner.run(mock_model, dataset, model_name="test")

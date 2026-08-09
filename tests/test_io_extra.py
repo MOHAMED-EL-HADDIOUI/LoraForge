@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import tempfile
-from pathlib import Path
 
-from src.utils.io import gpu_info, git_commit_hash
+from src.utils.io import git_commit_hash, gpu_info
 
 
 class TestGpuInfo:

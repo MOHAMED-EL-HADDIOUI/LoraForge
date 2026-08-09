@@ -9,12 +9,14 @@ from __future__ import annotations
 import base64
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from src.benchmarking.compare import ComparisonTable
-from src.benchmarking.evaluator import ModelBenchmarkResults
 from src.utils.io import ensure_dir
 from src.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from src.benchmarking.compare import ComparisonTable
+    from src.benchmarking.evaluator import ModelBenchmarkResults
 
 logger = get_logger(__name__)
 
@@ -25,8 +27,12 @@ def _img_to_base64(path: str | Path) -> str:
     if not p.exists():
         return ""
     suffix = p.suffix.lower().lstrip(".")
-    mime = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
-            "svg": "image/svg+xml"}.get(suffix, "image/png")
+    mime = {
+        "png": "image/png",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "svg": "image/svg+xml",
+    }.get(suffix, "image/png")
     data = p.read_bytes()
     encoded = base64.b64encode(data).decode("utf-8")
     return f"data:{mime};base64,{encoded}"
@@ -83,6 +89,9 @@ class HTMLReportGenerator:
     .metric-value { font-size: 1.8rem; font-weight: 700; color: var(--primary); }
     .metric-label { font-size: 0.85rem; color: #7F8C8D; margin-top: 0.25rem; }
     img.chart { width: 100%; border-radius: 8px; margin: 1rem 0; }
+    figure { margin: 1.5rem 0; }
+    figcaption { font-size: 0.85rem; color: #7F8C8D; text-align: center; margin-top: 0.25rem; }
+    .legend { font-size: 0.85rem; color: #5D6D7E; text-align: center; margin: 0.5rem 0 1.5rem; }
     details { margin: 1rem 0; }
     summary {
         cursor: pointer; font-weight: 600; padding: 0.5rem;
@@ -117,7 +126,9 @@ class HTMLReportGenerator:
         exp_dir = ensure_dir(self.output_dir / experiment_name)
         html_path = exp_dir / "report.html"
 
-        charts_dir = Path(charts_dir) if charts_dir else self.output_dir / experiment_name / "charts"
+        charts_dir = (
+            Path(charts_dir) if charts_dir else self.output_dir / experiment_name / "charts"
+        )
 
         html = self._build_html(
             experiment_name=experiment_name,
@@ -152,18 +163,21 @@ class HTMLReportGenerator:
         env_metadata: dict[str, Any] | None = None,
     ) -> str:
         verdict = comparison.verdict
-        verdict_class = "good" if "worth it" in verdict else ("bad" if "NOT" in verdict else "mixed")
+        verdict_class = comparison.verdict_level
 
         sections = []
 
         # Header
         sections.append(f"""
         <h1>LoraForge Experiment Report</h1>
-        <p class="subtitle">{experiment_name} &mdash; Generated {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
+        <p class="subtitle">{experiment_name} &mdash; Generated {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}</p>
         """)
 
         # Verdict
         sections.append(f'<div class="verdict {verdict_class}">{verdict}</div>')
+        sections.append(
+            '<p class="legend">&#9650; improvement &nbsp;|&nbsp; &#9660; regression &nbsp;|&nbsp; &bull; no change</p>'
+        )
 
         # Summary metrics
         sections.append(self._build_metrics_grid(comparison))
@@ -187,7 +201,17 @@ class HTMLReportGenerator:
                 chart_path = charts_dir / filename
                 if chart_path.exists():
                     b64 = _img_to_base64(chart_path)
-                    sections.append(f'<img class="chart" src="{b64}" alt="{title}" />')
+                    if b64:
+                        sections.append(
+                            f'<figure><img class="chart" src="{b64}" alt="{title}" />'
+                            f"<figcaption>{title}</figcaption></figure>"
+                        )
+        else:
+            sections.append("<h2>Visualizations</h2>")
+            sections.append(
+                '<p class="subtitle">No chart data available - run '
+                "<code>loraforge benchmark</code> to regenerate charts.</p>"
+            )
 
         # Dataset summary
         if cleaning_report or dedup_report or split_report:
@@ -196,23 +220,23 @@ class HTMLReportGenerator:
             if cleaning_report:
                 sections.append(f"""
                 <h3>Cleaning</h3>
-                <p>Initial: {cleaning_report.get('initial_samples', 'N/A')} samples &rarr;
-                Final: {cleaning_report.get('final_samples', 'N/A')} samples
-                ({cleaning_report.get('percentage_removed', 'N/A')}% removed)</p>
+                <p>Initial: {cleaning_report.get("initial_samples", "N/A")} samples &rarr;
+                Final: {cleaning_report.get("final_samples", "N/A")} samples
+                ({cleaning_report.get("percentage_removed", "N/A")}% removed)</p>
                 """)
             if dedup_report:
                 sections.append(f"""
                 <h3>Deduplication</h3>
-                <p>Strategy: {dedup_report.get('strategy', 'N/A')} |
-                Removed: {dedup_report.get('removed_duplicates', 'N/A')} duplicates
-                ({dedup_report.get('duplicate_percentage', 'N/A')}%)</p>
+                <p>Strategy: {dedup_report.get("strategy", "N/A")} |
+                Removed: {dedup_report.get("removed_duplicates", "N/A")} duplicates
+                ({dedup_report.get("duplicate_percentage", "N/A")}%)</p>
                 """)
             if split_report:
                 sections.append(f"""
                 <h3>Split</h3>
-                <p>Train: {split_report.get('train_samples', 'N/A')} |
-                Val: {split_report.get('val_samples', 'N/A')} |
-                Test: {split_report.get('test_samples', 'N/A')}</p>
+                <p>Train: {split_report.get("train_samples", "N/A")} |
+                Val: {split_report.get("val_samples", "N/A")} |
+                Test: {split_report.get("test_samples", "N/A")}</p>
                 """)
             sections.append("</div>")
 
@@ -223,22 +247,34 @@ class HTMLReportGenerator:
             if training_report:
                 sections.append("<div class='config-grid'>")
                 for key, label in [
-                    ("num_epochs", "Epochs"), ("learning_rate", "Learning Rate"),
-                    ("train_batch_size", "Batch Size"), ("gradient_accumulation_steps", "Grad Accum"),
-                    ("optim", "Optimizer"), ("mixed_precision", "Precision"),
-                    ("training_time_seconds", "Time (s)"), ("trainable_params", "Trainable Params"),
+                    ("num_epochs", "Epochs"),
+                    ("learning_rate", "Learning Rate"),
+                    ("train_batch_size", "Batch Size"),
+                    ("gradient_accumulation_steps", "Grad Accum"),
+                    ("optim", "Optimizer"),
+                    ("mixed_precision", "Precision"),
+                    ("training_time_seconds", "Time (s)"),
+                    ("trainable_params", "Trainable Params"),
                 ]:
                     val = training_report.get(key, "N/A")
                     if isinstance(val, (int, float)) and key == "trainable_params":
                         val = f"{val:,}"
-                    sections.append(f"<div class='config-item'><strong>{label}:</strong> {val}</div>")
+                    sections.append(
+                        f"<div class='config-item'><strong>{label}:</strong> {val}</div>"
+                    )
                 sections.append("</div>")
             if config:
                 lora = config.get("lora", {})
                 sections.append("<h3>LoRA</h3><div class='config-grid'>")
-                for key, label in [("r", "Rank"), ("lora_alpha", "Alpha"), ("lora_dropout", "Dropout"),
-                                   ("target_modules", "Targets")]:
-                    sections.append(f"<div class='config-item'><strong>{label}:</strong> {lora.get(key, 'N/A')}</div>")
+                for key, label in [
+                    ("r", "Rank"),
+                    ("lora_alpha", "Alpha"),
+                    ("lora_dropout", "Dropout"),
+                    ("target_modules", "Targets"),
+                ]:
+                    sections.append(
+                        f"<div class='config-item'><strong>{label}:</strong> {lora.get(key, 'N/A')}</div>"
+                    )
                 sections.append("</div>")
             sections.append("</div></details>")
 
@@ -269,20 +305,27 @@ class HTMLReportGenerator:
     <style>{self.CSS}</style>
 </head>
 <body>
+<main>
 {body}
+</main>
 </body>
 </html>"""
 
     def _build_metrics_grid(self, comparison: ComparisonTable) -> str:
         cards = []
         for row in comparison.rows[:6]:
-            css_class = "improved" if row.improvement > 0 else ("regressed" if row.improvement < 0 else "")
+            css_class = (
+                "improved" if row.improvement > 0 else ("regressed" if row.improvement < 0 else "")
+            )
+            arrow = (
+                "\u25b2" if row.improvement > 0 else ("\u25bc" if row.improvement < 0 else "\u2022")
+            )
             sign = "+" if row.improvement >= 0 else ""
             cards.append(f"""
             <div class="metric-card">
                 <div class="metric-value">{row.tuned_value:.4f}</div>
                 <div class="metric-label">{row.metric}</div>
-                <div class="{css_class}">{sign}{row.improvement_pct:.1f}%</div>
+                <div class="{css_class}">{arrow} {sign}{row.improvement_pct:.1f}%</div>
             </div>
             """)
         return f'<div class="metric-grid">{"".join(cards)}</div>'
@@ -290,21 +333,27 @@ class HTMLReportGenerator:
     def _build_comparison_table(self, comparison: ComparisonTable) -> str:
         rows = []
         for row in comparison.rows:
-            css_class = "improved" if row.improvement > 0 else ("regressed" if row.improvement < 0 else "")
+            css_class = (
+                "improved" if row.improvement > 0 else ("regressed" if row.improvement < 0 else "")
+            )
+            arrow = (
+                "\u25b2" if row.improvement > 0 else ("\u25bc" if row.improvement < 0 else "\u2022")
+            )
             sign = "+" if row.improvement >= 0 else ""
             rows.append(f"""
             <tr>
-                <td>{row.metric}</td>
+                <th scope="row">{row.metric}</th>
                 <td>{row.base_value:.4f}</td>
                 <td>{row.tuned_value:.4f}</td>
-                <td class="{css_class}">{sign}{row.improvement:.4f}</td>
-                <td class="{css_class}">{sign}{row.improvement_pct:.2f}%</td>
+                <td class="{css_class}">{arrow} {sign}{row.improvement:.4f}</td>
+                <td class="{css_class}">{arrow} {sign}{row.improvement_pct:.2f}%</td>
             </tr>
             """)
         return f"""
         <table>
-            <tr><th>Metric</th><th>Base</th><th>Fine-Tuned</th><th>Improvement</th><th>% Change</th></tr>
-            {''.join(rows)}
+            <caption class="legend">Improvement values are direction-normalised (positive = fine-tuned model did better).</caption>
+            <tr><th scope="col">Metric</th><th scope="col">Base</th><th scope="col">Fine-Tuned</th><th scope="col">Improvement</th><th scope="col">% Change</th></tr>
+            {"".join(rows)}
         </table>
         """
 

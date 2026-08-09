@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import csv
-import io
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from datasets import Dataset, load_dataset
-
-from src.config import DatasetConfig
+from datasets import Dataset, load_dataset  # type: ignore[attr-defined]
 from src.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from src.config import DatasetConfig
 
 logger = get_logger(__name__)
 
@@ -52,8 +52,12 @@ class DatasetLoader:
         return "/" in source and not Path(source).exists() and "." not in source.split("/")[-1]
 
     def _load_huggingface(self, name: str) -> Dataset:
-        logger.info("Loading HuggingFace dataset: %s (subset=%s, split=%s)",
-                    name, self.config.hf_subset, self.config.hf_split)
+        logger.info(
+            "Loading HuggingFace dataset: %s (subset=%s, split=%s)",
+            name,
+            self.config.hf_subset,
+            self.config.hf_split,
+        )
         ds = load_dataset(
             name,
             self.config.hf_subset,

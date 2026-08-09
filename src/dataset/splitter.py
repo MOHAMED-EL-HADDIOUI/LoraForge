@@ -5,8 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from datasets import Dataset, DatasetDict
-
+from datasets import Dataset, DatasetDict  # type: ignore[attr-defined]
 from src.utils.logging import get_logger
 from src.utils.seed import set_seed
 

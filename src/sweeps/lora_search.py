@@ -10,11 +10,8 @@ import copy
 import itertools
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from datasets import Dataset, DatasetDict
-
-from src.config import ExperimentConfig, LoRAConfig, SweepConfig, TrainingConfig
 from src.dataset.formatter import get_formatter
 from src.models.base_model import load_base_and_peft
 from src.models.lora import print_trainable_params
@@ -23,6 +20,10 @@ from src.training.trainer import SFTTrainerManager
 from src.utils.io import save_json
 from src.utils.logging import get_logger
 from src.utils.seed import set_seed
+
+if TYPE_CHECKING:
+    from datasets import DatasetDict  # type: ignore[attr-defined]
+    from src.config import ExperimentConfig
 
 logger = get_logger(__name__)
 
@@ -146,7 +147,7 @@ class LoRASweeper:
         param_list = []
         for combo in combinations:
             params: dict[str, Any] = {}
-            for key, value in zip(keys, combo):
+            for key, value in zip(keys, combo, strict=True):
                 # Support dotted keys like "lora.r"
                 self._set_nested(params, key, value)
             param_list.append(params)
@@ -172,12 +173,12 @@ class LoRASweeper:
         trial_config = self._apply_overrides(overrides)
         trial_name = f"sweep_trial_{trial_id:03d}"
 
-        # Set output directory
+        # Set output directory. The trainer appends run_name, so the base
+        # output dir is just outputs/<experiment> and each trial lands in
+        # outputs/<experiment>/<sweep_trial_XXX> (no double nesting).
         trial_config.training.run_name = trial_name
         trial_config.training.output_dir = str(
-            Path(self.config.training.output_dir)
-            / self.config.experiment_name
-            / trial_name
+            Path(self.config.training.output_dir) / self.config.experiment_name
         )
 
         # Load tokenizer
@@ -227,6 +228,7 @@ class LoRASweeper:
         # Clean up to free memory
         del model
         import torch
+
         torch.cuda.empty_cache()
 
         return result

@@ -6,9 +6,8 @@ import time
 from typing import Any
 
 import torch
-from transformers import TrainerCallback, TrainingArguments, TrainerState, TrainerControl
-
 from src.utils.logging import get_logger
+from transformers import TrainerCallback, TrainerControl, TrainerState, TrainingArguments
 
 logger = get_logger(__name__)
 

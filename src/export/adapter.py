@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, cast
 
-from peft import PeftModel
-from transformers import PreTrainedModel
-
-from src.utils.io import ensure_dir, save_json
+from src.utils.io import ensure_dir
 from src.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from peft import PeftModel
+    from transformers import PreTrainedModel
 
 logger = get_logger(__name__)
 
@@ -56,10 +58,8 @@ class AdapterExporter:
     @staticmethod
     def get_adapter_info(model: PeftModel) -> dict[str, Any]:
         """Get metadata about the adapter."""
-        adapter_config = model.peft_config.get("default", {})
-        trainable_params = sum(
-            p.numel() for p in model.parameters() if p.requires_grad
-        )
+        adapter_config: Any = cast("Any", model.peft_config.get("default", {}))
+        trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
         return {
             "r": getattr(adapter_config, "r", None),
@@ -67,9 +67,7 @@ class AdapterExporter:
             "lora_dropout": getattr(adapter_config, "lora_dropout", None),
             "target_modules": getattr(adapter_config, "target_modules", None),
             "trainable_params": trainable_params,
-            "adapter_size_mb": round(
-                trainable_params * 4 / (1024 * 1024), 2  # FP32 estimate
-            ),
+            "adapter_size_mb": round(trainable_params * 4 / (1024 * 1024), 2),  # FP32 estimate
         }
 
 
@@ -86,11 +84,11 @@ def export_adapter(
 def push_to_hub(
     model: PreTrainedModel,
     repo_id: str,
-    token: Optional[str] = None,
+    token: str | None = None,
 ) -> None:
     """Push a model to the HuggingFace Hub (optional)."""
     try:
-        model.push_to_hub(repo_id, use_auth_token=token)
+        model.push_to_hub(repo_id, use_auth_token=token)  # type: ignore[arg-type]
         logger.info("Model pushed to Hub: %s", repo_id)
     except Exception as e:
         logger.warning("Failed to push to Hub: %s", e)

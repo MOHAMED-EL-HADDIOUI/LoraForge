@@ -8,13 +8,13 @@ run end-to-end.
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import Any, Optional
+from enum import StrEnum
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 
-class DatasetFormat(str, Enum):
+class DatasetFormat(StrEnum):
     """Supported dataset shapes that drive the prompt formatter."""
 
     INSTRUCTION = "instruction"
@@ -32,9 +32,7 @@ class QuantizationConfig(BaseModel):
     bnb_4bit_use_double_quant: bool = Field(
         True, description="Apply nested quantization for extra memory savings."
     )
-    bnb_4bit_compute_dtype: str = Field(
-        "bfloat16", description="Compute dtype for 4-bit matmuls."
-    )
+    bnb_4bit_compute_dtype: str = Field("bfloat16", description="Compute dtype for 4-bit matmuls.")
     bnb_4bit_quant_storage: str = Field("uint8", description="Storage dtype for weights.")
 
 
@@ -48,7 +46,7 @@ class ModelConfig(BaseModel):
     trust_remote_code: bool = Field(False, description="Allow remote model code.")
     max_seq_length: int = Field(2048, description="Maximum sequence length.")
     torch_dtype: str = Field("auto", description="Torch dtype for the base model.")
-    quantization: QuantizationConfig = Field(default_factory=QuantizationConfig)
+    quantization: QuantizationConfig = Field(default_factory=QuantizationConfig)  # type: ignore[arg-type]
     revision: str = Field("main", description="Model revision/branch to load.")
 
     @property
@@ -66,7 +64,9 @@ class LoRAConfig(BaseModel):
         default_factory=lambda: ["q_proj", "v_proj"],
         description="Module names to apply LoRA to.",
     )
-    bias: str = Field("none", description="Bias training mode (none, all, lora_only).")
+    bias: Literal["none", "all", "lora_only"] = Field(
+        "none", description="Bias training mode (none, all, lora_only)."
+    )
     task_type: str = Field("CAUSAL_LM", description="PEFT task type.")
     init_lora_weights: bool = Field(True, description="Initialize LoRA weights randomly.")
     modules_to_save: list[str] = Field(
@@ -74,7 +74,7 @@ class LoRAConfig(BaseModel):
     )
 
     @model_validator(mode="after")
-    def _validate(self) -> "LoRAConfig":
+    def _validate(self) -> LoRAConfig:
         if self.r <= 0:
             raise ValueError("LoRA rank (r) must be positive.")
         if self.lora_alpha <= 0:
@@ -121,13 +121,11 @@ class TrainingConfig(BaseModel):
     report_to: list[str] = Field(
         default_factory=lambda: ["wandb"], description="Logging integrations."
     )
-    run_name: Optional[str] = Field(None, description="Optional W&B run name.")
+    run_name: str | None = Field(None, description="Optional W&B run name.")
     early_stopping_patience: int = Field(3, description="Early stopping patience.")
     early_stopping_threshold: float = Field(0.0, description="Early stopping threshold.")
     dataloader_num_workers: int = Field(0, description="DataLoader workers.")
-    resume_from_checkpoint: Optional[str] = Field(
-        None, description="Resume checkpoint path."
-    )
+    resume_from_checkpoint: str | None = Field(None, description="Resume checkpoint path.")
 
 
 class DatasetConfig(BaseModel):
@@ -137,15 +135,13 @@ class DatasetConfig(BaseModel):
         "datasets/raw/dataset.jsonl",
         description="Path or HF dataset id for the raw dataset.",
     )
-    format: DatasetFormat = Field(
-        DatasetFormat.INSTRUCTION, description="Dataset format."
-    )
+    format: DatasetFormat = Field(DatasetFormat.INSTRUCTION, description="Dataset format.")
     text_column: str = Field("text", description="Raw text column (for completion data).")
     instruction_column: str = Field("instruction", description="Instruction column.")
     input_column: str = Field("input", description="Optional input column.")
     output_column: str = Field("output", description="Target/output column.")
     messages_column: str = Field("messages", description="Chat messages column.")
-    hf_subset: Optional[str] = Field(None, description="HF dataset subset/config name.")
+    hf_subset: str | None = Field(None, description="HF dataset subset/config name.")
     hf_split: str = Field("train", description="HF dataset split to load.")
     min_length: int = Field(8, description="Minimum sample token/char length.")
     max_length: int = Field(4096, description="Maximum sample length (chars).")
@@ -153,9 +149,7 @@ class DatasetConfig(BaseModel):
     val_ratio: float = Field(0.1, description="Validation split ratio.")
     test_ratio: float = Field(0.1, description="Test split ratio.")
     clean: bool = Field(True, description="Run the cleaning pipeline.")
-    deduplicate: str = Field(
-        "exact", description="Dedup strategy: none/exact/minhash/embedding."
-    )
+    deduplicate: str = Field("exact", description="Dedup strategy: none/exact/minhash/embedding.")
     minhash_num_perm: int = Field(128, description="MinHash permutations.")
     minhash_threshold: float = Field(0.9, description="MinHash similarity threshold.")
     embedding_threshold: float = Field(0.95, description="Embedding sim threshold.")
@@ -179,14 +173,12 @@ class BenchmarkConfig(BaseModel):
     """Benchmark / evaluation configuration."""
 
     test_split: str = Field("test", description="Split used for benchmarking.")
-    generation: GenerationConfig = Field(default_factory=GenerationConfig)
+    generation: GenerationConfig = Field(default_factory=GenerationConfig)  # type: ignore[arg-type]
     compute_bertscore: bool = Field(True, description="Compute BERTScore.")
     compute_perplexity: bool = Field(True, description="Compute perplexity.")
-    compute_token_accuracy: bool = Field(
-        False, description="Compute token-level accuracy."
-    )
+    compute_token_accuracy: bool = Field(False, description="Compute token-level accuracy.")
     batch_size: int = Field(8, description="Generation batch size.")
-    judge: Optional[JudgeConfig] = Field(None, description="LLM-as-a-judge config.")
+    judge: JudgeConfig | None = Field(None, description="LLM-as-a-judge config.")
     results_dir: str = Field("reports", description="Benchmark results directory.")
 
 
@@ -223,18 +215,16 @@ class SweepConfig(BaseModel):
 class ExperimentConfig(BaseModel):
     """Top-level configuration composing every pipeline stage."""
 
-    experiment_name: str = Field(
-        "loraforge-experiment", description="Unique experiment name."
-    )
-    model: ModelConfig = Field(default_factory=ModelConfig)
-    lora: LoRAConfig = Field(default_factory=LoRAConfig)
-    training: TrainingConfig = Field(default_factory=TrainingConfig)
-    dataset: DatasetConfig = Field(default_factory=DatasetConfig)
-    benchmark: BenchmarkConfig = Field(default_factory=BenchmarkConfig)
-    sweep: SweepConfig = Field(default_factory=SweepConfig)
+    experiment_name: str = Field("loraforge-experiment", description="Unique experiment name.")
+    model: ModelConfig = Field(default_factory=ModelConfig)  # type: ignore[arg-type]
+    lora: LoRAConfig = Field(default_factory=LoRAConfig)  # type: ignore[arg-type]
+    training: TrainingConfig = Field(default_factory=TrainingConfig)  # type: ignore[arg-type]
+    dataset: DatasetConfig = Field(default_factory=DatasetConfig)  # type: ignore[arg-type]
+    benchmark: BenchmarkConfig = Field(default_factory=BenchmarkConfig)  # type: ignore[arg-type]
+    sweep: SweepConfig = Field(default_factory=SweepConfig)  # type: ignore[arg-type]
 
     @model_validator(mode="after")
-    def _validate_splits(self) -> "ExperimentConfig":
+    def _validate_splits(self) -> ExperimentConfig:
         total = self.dataset.train_ratio + self.dataset.val_ratio + self.dataset.test_ratio
         if not (0.99 <= total <= 1.01):
             raise ValueError("Dataset split ratios must sum to 1.0.")

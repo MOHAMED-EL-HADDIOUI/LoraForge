@@ -6,10 +6,9 @@ import json
 import tempfile
 from pathlib import Path
 
-import numpy as np
 import pytest
 from datasets import Dataset
-
+from src.config import DatasetConfig, DatasetFormat
 from src.dataset.cleaner import DatasetCleaner
 from src.dataset.deduplicator import Deduplicator
 from src.dataset.formatter import (
@@ -21,7 +20,6 @@ from src.dataset.formatter import (
 )
 from src.dataset.loader import DatasetLoader
 from src.dataset.splitter import DatasetSplitter
-from src.config import DatasetConfig, DatasetFormat
 
 
 class TestDatasetLoader:
@@ -67,56 +65,68 @@ class TestDatasetLoader:
 
 class TestDatasetCleaner:
     def test_clean_empty_text(self) -> None:
-        data = Dataset.from_list([
-            {"text": "hello world", "output": "hi"},
-            {"text": "", "output": ""},
-            {"text": "   ", "output": "  "},
-        ])
+        data = Dataset.from_list(
+            [
+                {"text": "hello world", "output": "hi"},
+                {"text": "", "output": ""},
+                {"text": "   ", "output": "  "},
+            ]
+        )
         cleaner = DatasetCleaner(min_length=1, max_length=100)
         cleaned, report = cleaner.clean(data)
         assert len(cleaned) == 1
         assert report.initial_samples == 3
 
     def test_clean_nan_values(self) -> None:
-        data = Dataset.from_list([
-            {"text": "hello", "score": float("nan")},
-            {"text": "world", "score": 1.0},
-        ])
+        data = Dataset.from_list(
+            [
+                {"text": "hello", "score": float("nan")},
+                {"text": "world", "score": 1.0},
+            ]
+        )
         cleaner = DatasetCleaner(min_length=1, max_length=100)
         cleaned, report = cleaner.clean(data)
         assert len(cleaned) == 1
 
     def test_clean_tiny_samples(self) -> None:
-        data = Dataset.from_list([
-            {"text": "a"},  # too short
-            {"text": "hello world"},  # ok
-        ])
+        data = Dataset.from_list(
+            [
+                {"text": "a"},  # too short
+                {"text": "hello world"},  # ok
+            ]
+        )
         cleaner = DatasetCleaner(min_length=5, max_length=100)
         cleaned, _ = cleaner.clean(data)
         assert len(cleaned) == 1
 
     def test_clean_long_samples(self) -> None:
-        data = Dataset.from_list([
-            {"text": "x" * 200},  # too long
-            {"text": "hello world"},  # ok
-        ])
+        data = Dataset.from_list(
+            [
+                {"text": "x" * 200},  # too long
+                {"text": "hello world"},  # ok
+            ]
+        )
         cleaner = DatasetCleaner(min_length=1, max_length=100)
         cleaned, _ = cleaner.clean(data)
         assert len(cleaned) == 1
 
     def test_whitespace_normalization(self) -> None:
-        data = Dataset.from_list([
-            {"text": "  hello   world  ", "output": "  test  "},
-        ])
+        data = Dataset.from_list(
+            [
+                {"text": "  hello   world  ", "output": "  test  "},
+            ]
+        )
         cleaner = DatasetCleaner(min_length=1, max_length=100)
         cleaned, _ = cleaner.clean(data)
         assert cleaned[0]["text"] == "hello world"
         assert cleaned[0]["output"] == "test"
 
     def test_unicode_normalization(self) -> None:
-        data = Dataset.from_list([
-            {"text": "café\u0301", "output": "resumé"},
-        ])
+        data = Dataset.from_list(
+            [
+                {"text": "café\u0301", "output": "resumé"},
+            ]
+        )
         cleaner = DatasetCleaner(min_length=1, max_length=100)
         cleaned, _ = cleaner.clean(data)
         # NFKC normalization
@@ -125,31 +135,37 @@ class TestDatasetCleaner:
 
 class TestDeduplicator:
     def test_exact_dedup(self) -> None:
-        data = Dataset.from_list([
-            {"text": "hello world"},
-            {"text": "hello world"},
-            {"text": "unique text"},
-        ])
+        data = Dataset.from_list(
+            [
+                {"text": "hello world"},
+                {"text": "hello world"},
+                {"text": "unique text"},
+            ]
+        )
         dedup = Deduplicator(strategy="exact", text_column="text")
         deduped, report = dedup.deduplicate(data)
         assert len(deduped) == 2
         assert report.removed_duplicates == 1
 
     def test_none_strategy(self) -> None:
-        data = Dataset.from_list([
-            {"text": "hello"},
-            {"text": "hello"},
-        ])
+        data = Dataset.from_list(
+            [
+                {"text": "hello"},
+                {"text": "hello"},
+            ]
+        )
         dedup = Deduplicator(strategy="none")
         deduped, _ = dedup.deduplicate(data)
         assert len(deduped) == 2
 
     def test_minhash_dedup(self) -> None:
-        data = Dataset.from_list([
-            {"text": "the quick brown fox jumps over the lazy dog"},
-            {"text": "the quick brown fox jumps over the lazy dog"},
-            {"text": "completely different text here"},
-        ])
+        data = Dataset.from_list(
+            [
+                {"text": "the quick brown fox jumps over the lazy dog"},
+                {"text": "the quick brown fox jumps over the lazy dog"},
+                {"text": "completely different text here"},
+            ]
+        )
         dedup = Deduplicator(
             strategy="minhash",
             text_column="text",
@@ -168,9 +184,7 @@ class TestDeduplicator:
 
 class TestDatasetSplitter:
     def test_split(self) -> None:
-        data = Dataset.from_list([
-            {"text": f"sample {i}"} for i in range(100)
-        ])
+        data = Dataset.from_list([{"text": f"sample {i}"} for i in range(100)])
         splitter = DatasetSplitter(train_ratio=0.8, val_ratio=0.1, test_ratio=0.1, seed=42)
         splits, report = splitter.split(data)
         assert "train" in splits

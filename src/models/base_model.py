@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import torch
+from src.models.lora import get_lora_config, get_peft_model
+from src.utils.logging import get_logger
+from src.utils.seed import set_seed
 from transformers import (
     AutoModelForCausalLM,
     BitsAndBytesConfig,
     PreTrainedModel,
 )
 
-from src.config import LoRAConfig, ModelConfig
-from src.models.lora import get_lora_config, get_peft_model
-from src.utils.logging import get_logger
-from src.utils.seed import set_seed
+if TYPE_CHECKING:
+    from src.config import LoRAConfig, ModelConfig
 
 logger = get_logger(__name__)
 
@@ -49,12 +50,13 @@ class BaseModelLoader:
         quant = self.config.quantization
         if quant.enabled and quant.load_in_4bit:
             compute_dtype = self._resolve_compute_dtype(quant.bnb_4bit_compute_dtype)
+            storage_dtype = self._resolve_storage_dtype(quant.bnb_4bit_quant_storage)
             kwargs["quantization_config"] = BitsAndBytesConfig(
                 load_in_4bit=True,
                 bnb_4bit_quant_type=quant.bnb_4bit_quant_type,
                 bnb_4bit_use_double_quant=quant.bnb_4bit_use_double_quant,
                 bnb_4bit_compute_dtype=compute_dtype,
-                bnb_4bit_quant_storage=torch.uint8,
+                bnb_4bit_quant_storage=storage_dtype,
             )
 
         model = AutoModelForCausalLM.from_pretrained(
@@ -81,6 +83,16 @@ class BaseModelLoader:
         }
         return mapping.get(dtype_str, torch.bfloat16)
 
+    @staticmethod
+    def _resolve_storage_dtype(dtype_str: str) -> torch.dtype:
+        mapping = {
+            "uint8": torch.uint8,
+            "bfloat16": torch.bfloat16,
+            "float16": torch.float16,
+            "float32": torch.float32,
+        }
+        return mapping.get(dtype_str, torch.uint8)
+
 
 def load_base_model(
     config: ModelConfig,
@@ -100,10 +112,10 @@ def load_base_and_peft(
 
     Returns (peft_model, peft_config).
     """
-    set_seed(model_config.quantization and 42 or 42)
+    set_seed(42)
 
     model = load_base_model(model_config, device_map=device_map)
     peft_config = get_lora_config(lora_config)
     peft_model = get_peft_model(model, peft_config)
 
-    return peft_model, peft_config
+    return peft_model, peft_config  # type: ignore[return-value]
