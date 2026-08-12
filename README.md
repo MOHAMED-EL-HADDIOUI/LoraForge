@@ -1,9 +1,19 @@
-# LoraForge 🔧
+<p align="center">
+  <img src="docs/logo.svg" alt="LoraForge" width="200">
+</p>
 
-> **Evidence over intuition.** An end-to-end LoRA experimentation framework that proves whether fine-tuning actually improves a model through measurable evaluation.
+<h1 align="center">LoraForge 🔧</h1>
 
-[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-yellow.svg)](https://opensource.org/licenses/Apache-2.0)
+<p align="center">
+  <b>Evidence over intuition.</b> An end-to-end LoRA experimentation framework that proves whether fine-tuning actually improves a model through measurable evaluation.
+</p>
+
+<p align="center">
+  <a href="https://github.com/MOHAMED-EL-HADDIOUI/LoraForge"><img src="https://img.shields.io/badge/GitHub-LoraForge-181717?logo=github&logoColor=white" alt="GitHub"></a>
+  <a href="https://www.linkedin.com/in/mohamed-el-haddioui-ba8ba8170/"><img src="https://img.shields.io/badge/LinkedIn-Mohamed_El_Haddioui-0A66C2?logo=linkedin&logoColor=white" alt="LinkedIn"></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.12+-blue.svg" alt="Python 3.12+"></a>
+  <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache%202.0-yellow.svg" alt="License: Apache 2.0"></a>
+</p>
 
 ---
 
@@ -75,8 +85,8 @@ The benchmark is the product. Every claim must be backed by reproducible evidenc
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/loraforge.git
-cd loraforge
+git clone https://github.com/MOHAMED-EL-HADDIOUI/LoraForge.git
+cd LoraForge
 
 # Create a virtual environment
 python -m venv venv
@@ -493,6 +503,15 @@ Contributions welcome! Please ensure:
 2. Code is typed (`mypy src/`)
 3. Code is formatted (`black src/`)
 4. No linting errors (`ruff src/`)
+
+---
+
+## About the Author
+
+Created by **Mohamed El Haddioui** — ML engineer passionate about fine-tuning and evaluation-driven development.
+
+- [GitHub](https://github.com/MOHAMED-EL-HADDIOUI/LoraForge)
+- [LinkedIn](https://www.linkedin.com/in/mohamed-el-haddioui-ba8ba8170/)
 
 ---
 
